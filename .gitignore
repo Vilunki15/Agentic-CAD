@@ -1,0 +1,28 @@
+# export/<kategoria>/ sisältää vain lopulliset mallitiedostot, jotka generoidaan lähteistä.
+# Ei versioida, ei mitään muuta sinne.
+export/
+
+# preview/ on viimeisimmän buildin kuvien kopiot (build.py tyhjentää joka ajolla)
+preview/*
+!preview/.gitkeep
+
+# Testiexportit iteroinnin aikana
+mallit/*/*/work/
+mallit/*/*/preview/_import*.scad
+
+# Python / CadQuery
+.venv/
+__pycache__/
+
+# Inbox on pudotuskansio, kuvat siirretään mallin ref/-kansioon
+inbox/*
+!inbox/.gitkeep
+
+# Roskat
+*.scad.bak
+*~
+Thumbs.db
+desktop.ini
+
+# Bambu Studio CLI:n sivutuote
+/result.json
