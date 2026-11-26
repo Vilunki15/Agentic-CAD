@@ -41,6 +41,8 @@ A CadQuery model module defines `result` (one part) or `osat = {"kansi": ..., ..
 A multi-part CadQuery model may add `kokoonpano = {"nimi": (shape, "#rrggbb[aa]"), ...}`: the
 plain {iso,front,side,top}.png then show that assembly, the parts keep their _<osa> previews.
 The assembly is never exported.
+A part may itself be multi-colour: `osat = {"kansi": {"pohja": (shape, "#hex"), "teksti": ...}}`
+is written like a `varit` model, one STEP assembly <nimi>_kansi.step with a body per colour.
 An OpenSCAD multi-part model uses an `osa = "kaikki";` variable (see CLAUDE.md).
 
 OpenSCAD is looked up from $OPENSCAD, PATH, then the usual install locations.
@@ -226,6 +228,9 @@ def build_cq(nimi, py, a, paths, vain_step=False):
     for osa, obj in parts.items():
         suffix = f"_{osa}" if osa else ""
         fname = f"{nimi}{suffix}"
+        if isinstance(obj, dict):                   # multi-colour part, same as a varit model
+            build_cq_varit(fname, obj, a, paths, vain_step, suffix)
+            continue
         shape = obj.val() if isinstance(obj, cq.Workplane) else obj
         valid = shape.isValid()
         say(f"part     {fname}   Valid: {'yes' if valid else 'NO'}")
@@ -257,6 +262,8 @@ def build_cq(nimi, py, a, paths, vain_step=False):
                 vie_dxf(obj, f"{nimi}_{osa}" if osa else nimi, a, paths, getattr(mod, "dxf_z", None))
     elif a.dxf:
         for osa, obj in parts.items():
+            if isinstance(obj, dict):               # multi-colour part: section all bodies
+                obj = cq.Compound.makeCompound([varit_osat(osa, {k: v})[k][1] for k, v in obj.items()])
             vie_dxf(obj, f"{nimi}_{osa}" if osa else nimi, a, paths, getattr(mod, "dxf_z", None))
 
 
@@ -368,16 +375,17 @@ def render_dxf(dxf, paths, fname):
     say(f"preview  {png}")
 
 
-def build_cq_varit(nimi, varit, a, paths, vain_step=False):
+def build_cq_varit(nimi, varit, a, paths, vain_step=False, suffix=""):
     """Multi-colour print: one object, one body per filament.
 
     `varit = {"runko": (shape, "#2e7d32"), "teksti": shape, ...}` (colour optional).
     STEP -> export/<nimi>.step as an assembly, one named + coloured solid per entry
     (the slicer loads it as one object with a part per colour). No STL is exported.
+    `suffix` names the previews of one multi-colour part of a multi-part model (_<osa>).
     """
     osat = varit_osat(nimi, varit)
     if not vain_step:
-        stls = render_varit(osat, paths, nimi)
+        stls = render_varit(osat, paths, nimi, suffix)
         if not a.testi and not a.export:
             for p in stls.values():
                 p.unlink()
@@ -388,7 +396,7 @@ def build_cq_varit(nimi, varit, a, paths, vain_step=False):
         vie_varit(nimi, osat, EXPORT)
 
 
-def render_varit(osat, paths, stem):
+def render_varit(osat, paths, stem, suffix=""):
     """Coloured previews of varit_osat() bodies; returns the work/<stem>_<vari>.stl meshes."""
     work = paths["work"]
     work.mkdir(parents=True, exist_ok=True)
@@ -400,7 +408,7 @@ def render_varit(osat, paths, stem):
     tmp.write_text("".join(f'color("{osat[v][2]}") import("{p.name}");\n'
                            for v, p in stls.items()), encoding="utf-8")
     try:
-        render_previews(tmp, paths["preview"], "")
+        render_previews(tmp, paths["preview"], suffix)
     finally:
         tmp.unlink(missing_ok=True)
     return stls

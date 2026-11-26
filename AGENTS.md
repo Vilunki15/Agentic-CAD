@@ -148,6 +148,9 @@ pakottaa toisen lähteen tekemään kaiken.
   `{iso,front,side,top}.png` näyttävät kokoonpanon ja osat saavat omat `_<osa>`-kuvansa
   tulostusasennossa. Alfa (`aa`) toimii OpenSCADin PNG:ssä, joten käyttöyhteyden (esim.
   läppärin) voi näyttää haamuna. Kokoonpanoa ei exportata.
+  Moniosaisen mallin osa voi olla itsekin monivärinen: `osat = {"kansi": {"pohja": (wp, "#hex"),
+  "teksti": (wp, "#hex")}, ...}` tuottaa osasta oman assemblyn `<nimi>_kansi.step` (body per
+  väri, samat säännöt kuin `varit`-mallissa alla).
 - **Monivärinen (AMS) kappale:** `varit = {"runko": (wp, "#2e7d32"), "teksti": (wp, "#f5f5f5")}`.
   Export tekee yhden `export/<kategoria>/<nimi>.step`-assemblyn (body per väri, nimetty ja
   värjätty); slicer avaa sen yhtenä kappaleena, jossa osa per väri. Esikatselu näyttää värit.
