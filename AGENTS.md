@@ -24,6 +24,12 @@ jos sellainen on. Esimerkkimalli: `mallit/esimerkit/kiinnityslevy`.
   kirjastopolussa (`../../../lib/`, `parents[3]`).
 - **Export ryhmitellään samoin:** `export/<kategoria>/<nimi>.step`. build.py päättelee
   kategorian mallin kansiosta, joten sitä ei anneta erikseen.
+- **Moniosainen malli saa exportissa oman projektikansion:** `export/<kategoria>/<nimi>/`
+  ja siinä `<nimi>_<osa>.step` jokaisesta osasta, jotta saman projektin tiedostot pysyvät
+  yhdessä. Moniosainen = `osat`-dictissä useampi osa tai .scad-malli, jonka osat ajetaan
+  `--osa`-lipulla; build.py valitsee kansion itse. Yksiosaisen mallin yksi tiedosto jää
+  suoraan kategoriakansioon. Käsin tehdyt saman projektin tiedostot (esim. maalattu 3MF)
+  menevät samaan projektikansioon.
 - **`preview/` (työtilan juuressa) on käyttäjän esikatselukansio.** build.py tyhjentää sen
   jokaisella ajolla ja kopioi sinne juuri renderöidyt kuvat nimellä `<nimi>_<näkymä>.png`.
   **Sinne tulee aina myös itse 3D-malli**, jotta käyttäjä voi katsoa sen slicerissä
@@ -41,7 +47,8 @@ jos sellainen on. Esimerkkimalli: `mallit/esimerkit/kiinnityslevy`.
   häviöllisessä muodossa vain sotkee kansiota. STL exportataan vain malleista, joista
   STEPiä ei saa (pelkkä .scad).
 - `export/` sisältää **vain lopulliset** tiedostot, ei mitään muuta – kategoriakansiot
-  ja niissä `<nimi>.step`, tai `<nimi>.stl` jos mallilla on vain .scad-lähde, sekä
+  ja niissä `<nimi>.step` (moniosaisella mallilla projektikansio `<nimi>/`), tai
+  `<nimi>.stl` jos mallilla on vain .scad-lähde, sekä
   pyydettäessä `<nimi>.dxf` (ks. "DXF-piirrokset"). Poikkeus: saman mallin variaatiosarja
   (esim. kyltit eri nimillä) menee kategorian alle omaan kansioonsa
   `export/<kategoria>/<sarja_kansio>/` – mallin `sarja = {"tiedosto": varit | funktio}`.
@@ -71,6 +78,8 @@ jos sellainen on. Esimerkkimalli: `mallit/esimerkit/kiinnityslevy`.
    vain erikseen sovittaessa) – nimi lyhyt, pienillä kirjaimilla, alaviivoilla
    (`maf_adapteri`, `hyllykiinnike`). Siirrä (`mv`, älä kopioi) inboxin kuvat kansioon
    `mallit/<kategoria>/<nimi>/ref/` kuvaavilla nimillä (`mittakuva.png`, `tuotekuva.png`).
+   Commitoi siirto heti omana committinaan ennen mallin muutoksia (`Ref <nimi>: ...`, ks.
+   "Versionhallinta"). Sama koskee inboxia myöhemmissä iteraatioissa.
 4. **Aja build** (ks. "Alustat" – sama komento molemmilla käyttöjärjestelmillä):
    Windows `powershell -NoProfile -ExecutionPolicy Bypass -File tools/build.ps1 <nimi>`,
    Linux `tools/build.sh <nimi>`. Liput: `-Testi`/`--testi`, `-Export`/`--export`,
@@ -83,23 +92,36 @@ jos sellainen on. Esimerkkimalli: `mallit/esimerkit/kiinnityslevy`.
 6. **Kun kuvat ovat oikein**, aja `-Testi` ja tarkista että tuloste sanoo `Simple: yes`
    (manifold) tai `Valid: yes`. Jos ei, korjaa geometria (yleensä puuttuva `eps`-ylitys
    tai kosketuspinnat).
-7. **Commitoi** `git add -A && git commit -m "<nimi>: <mitä tehtiin>"`. Jokainen käyttäjälle
-   näytetty iteraatio on oma commit, jotta versioihin voi palata. Välicommitit jäävät
+7. **Commitoi** `git add -A && git commit -m "V<n> <nimi>: <mitä tehtiin>"`. Jokainen
+   käyttäjälle näytetty iteraatio on oma commit ja oma versionumero, jotta versioihin voi
+   palata. Välicommitit jäävät
    paikalliseksi; remoteen pusketaan milestonet (kohta 9 ja alla "Versionhallinta").
 8. **Vastaus käyttäjälle**: mitä tehtiin, kategoria, tiedostopolut, oletukset ja mitä
    kannattaa tarkistaa. Esikatselut käyttäjä löytää `preview/`-kansiosta. Lyhyesti – kuvat
    kertovat enemmän. Mainitse että sanomalla "valmis" malli exportataan.
 9. **Kun käyttäjä hyväksyy** ("valmis", "hyvä, exporttaa", "tää on lopullinen"): aja
    `-Export`, varmista `Simple: yes` / `Valid: yes`, commitoi viestillä
-   `<nimi>: lopullinen v<n>`, pushaa ja kerro polku `export/<kategoria>/<nimi>.step`
-   (pelkästä .scad-mallista `.stl`).
+   `V<n> <nimi>: lopullinen, exportattu`, pushaa ja kerro polku
+   `export/<kategoria>/<nimi>.step` (moniosaisesta `export/<kategoria>/<nimi>/`, pelkästä
+   .scad-mallista `.stl`).
 
 ## Versionhallinta
 
 - **Aina kun on milestone tai valmis projekti, se pusketaan omana committinaan.**
   Milestone = lopullinen export, käyttäjän hyväksymä versio, uusi malli ensimmäisen toimivan
-  version jälkeen, tai työtilan työkalu-/sääntömuutos. Commit-viesti kertoo mikä milestone:
-  `<nimi>: lopullinen v1`, `<nimi>: v2 tanko poikittain`, `työtila: STEP-tuki`.
+  version jälkeen, tai työtilan työkalu-/sääntömuutos.
+- **Mallin commit-viesti alkaa versionumerolla:** `V<n> <nimi>: <mitä tehtiin>`, esim.
+  `V6 kotelo: lisätty kantokahva ja fillet reunoihin` tai `V7 kotelo: lopullinen,
+  exportattu`. `n` on mallin oma juokseva versio: se kasvaa jokaisella käyttäjälle
+  näytetyllä iteraatiolla, ja vastauksessa käyttäjälle käytetään samaa numeroa. Edellinen
+  numero löytyy `git log --oneline -- mallit/<kategoria>/<nimi>`.
+- **Lähdetiedostot ovat oma committinsa:** inboxista siirretyt kuvat, piirrokset ja ladatut
+  STEP/STL:t commitoidaan ennen mallin muutosta viestillä `Ref <nimi>: <tiedostot ja mitä ne
+  ovat>`, ilman mallin muutoksia samassa commitissa. Silloin version voi vaihtaa tai
+  perua ilman että lähdetiedostot katoavat, ja historiasta näkee, mistä commitista mikin
+  tuli. Vanhan version lähde palautetaan näin:
+  `git checkout <commit> -- mallit/<kategoria>/<nimi>/<nimi>.py` (ref/ säilyy ennallaan).
+- Työtilan työkalu- ja sääntömuutokset ilman versionumeroa: `työtila: STEP-tuki`.
 - Pienet välikorjaukset saavat kertyä paikallisiin committeihin; ne lähtevät mukana
   seuraavan milestonen pushissa. Älä squashaa tai rebasea – historia pysyy sellaisenaan.
 - Push tehdään aina ilman `--force`. Jos push hylätään, `git pull --rebase` ensin ja kerro

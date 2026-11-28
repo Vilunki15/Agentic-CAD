@@ -31,6 +31,9 @@ evaluated on --export only and writes the STEP. --lahde forces one source to do 
            .scad / mesh models: section of the test STL (implies --testi).
 --osa X    one part of a multi-part model: .scad gets -D osa="X", .py uses osat["X"];
            output files are named <nimi>_X.*
+A multi-part model (`osat` with several parts, or a .scad built with --osa) exports into
+its own project folder export/<kategoria>/<nimi>/<nimi>_<osa>.*; single-part models stay
+directly in export/<kategoria>/.
 --lahde T  force source type (py|scad) when both exist
 
 A `varit` model may also define `sarja = {"tiedosto": varit | callable}` (+ `sarja_kansio`):
@@ -143,7 +146,17 @@ def export_scad(scad, out, extra=()):
 
 # ---------- OpenSCAD model ----------
 
+def projektikansio(nimi):
+    """Multi-part model: its exports go to export/<kategoria>/<nimi>/ instead of the category
+    folder, so a project's parts stay together. Single-file models stay in the category."""
+    global EXPORT
+    if EXPORT.name != nimi:
+        EXPORT = EXPORT / nimi
+
+
 def build_scad(nimi, scad, a, paths, stl_export=True):
+    if a.osa:
+        projektikansio(nimi)
     extra = [f'-Dosa="{a.osa}"'] if a.osa else []
     render_previews(scad, paths["preview"], paths["suffix"], extra)
     if a.testi:
@@ -210,6 +223,8 @@ def build_cq(nimi, py, a, paths, vain_step=False):
         return
     if hasattr(mod, "osat"):
         parts = dict(mod.osat)
+        if len(parts) > 1:
+            projektikansio(nimi)
         if a.osa:
             if a.osa not in parts:
                 die(f"osa '{a.osa}' not in osat: {list(parts)}")
