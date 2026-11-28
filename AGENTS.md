@@ -101,7 +101,8 @@ jos sellainen on. Esimerkkimalli: `mallit/esimerkit/kiinnityslevy`.
    kertovat enemmän. Mainitse että sanomalla "valmis" malli exportataan.
 9. **Kun käyttäjä hyväksyy** ("valmis", "hyvä, exporttaa", "tää on lopullinen"): aja
    `-Export`, varmista `Simple: yes` / `Valid: yes`, commitoi viestillä
-   `V<n> <nimi>: lopullinen, exportattu`, pushaa ja kerro polku
+   `V<n> <nimi>: lopullinen, exportattu`, tagaa se (`git tag -a <nimi>-v<n> -m "..."`),
+   pushaa tagin kanssa (`git push origin main <nimi>-v<n>`) ja kerro polku
    `export/<kategoria>/<nimi>.step` (moniosaisesta `export/<kategoria>/<nimi>/`, pelkästä
    .scad-mallista `.stl`).
 
@@ -122,6 +123,14 @@ jos sellainen on. Esimerkkimalli: `mallit/esimerkit/kiinnityslevy`.
   tuli. Vanhan version lähde palautetaan näin:
   `git checkout <commit> -- mallit/<kategoria>/<nimi>/<nimi>.py` (ref/ säilyy ennallaan).
 - Työtilan työkalu- ja sääntömuutokset ilman versionumeroa: `työtila: STEP-tuki`.
+- **Jokainen exportattu versio tagataan** `<nimi>-v<n>` (annotoitu tagi). `export/` ei ole
+  gitissä, koska sen tiedostot syntyvät lähteestä uudelleen ja paisuttaisivat historiaa.
+  Tagista näkee, mistä versiosta tulosteet ovat, ja sen tiedostot saa takaisin:
+  `git worktree add ../vanha <nimi>-v<n>` ja siellä `-Export`. Tiedosto, jota ei synny
+  lähteestä (käyttäjän oma STEP, käsin maalattu 3MF), tallennetaan myös mallin `ref/`-kansioon.
+- **Tulostusohje** `mallit/<kategoria>/<nimi>/<nimi>.md` (gitissä) vain, kun tieto ei ole
+  ilmeistä ja se on tärkeää säilyttää (esim. kappalemäärä, poikkeava materiaali tai
+  asento). Muuten ei mitään.
 - Pienet välikorjaukset saavat kertyä paikallisiin committeihin; ne lähtevät mukana
   seuraavan milestonen pushissa. Älä squashaa tai rebasea – historia pysyy sellaisenaan.
 - Push tehdään aina ilman `--force`. Jos push hylätään, `git pull --rebase` ensin ja kerro
