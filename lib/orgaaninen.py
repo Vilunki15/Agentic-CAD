@@ -227,7 +227,7 @@ def splinilanka(pts, askel=0.8):
 
 
 def aukotettu_levy(aariviiva, paksuus, raja, ripa, solut, pyoristys, tiheys=None, siemen=1,
-                   umpisolut=(), ruutu=0.25, pienin_aukko=30.0):
+                   umpisolut=(), ruutu=0.25, pienin_aukko=30.0, venytys=(1.0, 1.0), keskukset=None):
     """Ääriviivan muotoinen levy, jossa on `solut` orgaanista aukkoa.
 
     raja(P, d) -> etäisyys alueen reunaan, jonka sisällä aukot saavat olla (> 0 sallittu);
@@ -239,6 +239,15 @@ def aukotettu_levy(aariviiva, paksuus, raja, ripa, solut, pyoristys, tiheys=None
                ei riitä esim. loven ympärille: viereinen aukko kiertyisi umpialueen ympäri
                ja jättäisi ohuita suikaleita reunanauhaa vasten.
     pienin_aukko  tätä pienemmät aukot (mm²) jätetään pois, niistä tulisi tulostumaton rako.
+    venytys    (sx, sy): solut lasketaan koordinaatistossa (x / sx, y / sy), joten aukot
+               venyvät sx- ja sy-kertaisiksi ja sen suuntaiset ripat levenevät samassa suhteessa.
+               Pystyyn tulostettavassa levyssä (y ylös) sy = 1.5-2 jyrkentää aukkojen kattoja,
+               jolloin ne tulostuvat ilman tukia.
+    keskukset  aukkojen keskukset [(x, y), ...] Lloydin jaon sijaan (solut ja tiheys jäävät
+               käyttämättä). Esim. vinoneliöhila (x, y) = (i w, j w sy), i + j parillinen,
+               antaa vinoneliöaukot, joiden reunat ovat atan(sy) kulmassa (sy = 1 -> 45°):
+               satunnaiseen jakoon jää usein vaakasuoria ripoja, jotka pystytulostuksessa
+               tarvitsevat tuet.
     """
     pts = aariviiva.pisteet()
     x0, y0 = pts.min(0) - 2
@@ -249,12 +258,17 @@ def aukotettu_levy(aariviiva, paksuus, raja, ripa, solut, pyoristys, tiheys=None
     sisa = aariviiva.sisalla(P)
     Ps = P[sisa]
     sallittu = raja(Ps, aariviiva.etaisyys(Ps))
-    kiinteat = np.reshape(np.asarray(umpisolut, float), (-1, 2))
-    keskukset = lloyd(Ps[sallittu > 0][::3], solut, tiheys, siemen, kiinteat=kiinteat)
+    S = np.asarray(venytys, float)
+    kiinteat = np.reshape(np.asarray(umpisolut, float), (-1, 2)) / S
+    paino = None if tiheys is None else (lambda Q: tiheys(Q * S))
+    if keskukset is None:
+        keskukset = lloyd(Ps[sallittu > 0][::3] / S, solut, paino, siemen, kiinteat=kiinteat)
+    else:
+        keskukset = np.reshape(np.asarray(keskukset, float), (-1, 2)) / S
     umpi = np.r_[np.zeros(len(keskukset), bool), np.ones(len(kiinteat), bool)]
     leveys = ripa(Ps) if callable(ripa) else ripa
     H = np.full(len(P), -1.0)
-    H[sisa] = aukkokentta(Ps, np.r_[keskukset, kiinteat], leveys, sallittu, pyoristys, umpi)
+    H[sisa] = aukkokentta(Ps / S, np.r_[keskukset, kiinteat], leveys, sallittu, pyoristys, umpi)
     aukot = [k for k in isokayrat(H.reshape(X.shape), xs[0], ys[0], ruutu) if pinta_ala(k) >= pienin_aukko]
     pinta = cq.Face.makeFromWires(aariviiva.lanka(), [splinilanka(k) for k in aukot])
     return cq.Workplane("XY").newObject([cq.Solid.extrudeLinear(pinta, cq.Vector(0, 0, paksuus))])
