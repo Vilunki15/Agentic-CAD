@@ -1,0 +1,18 @@
+# Paths that tools/publish.py copies to the public repo. A directory ends with /.
+# A line starting with ! is an exception (git pathspec glob) that is not published.
+# A path that no longer exists here is deleted from the public repo (old names are kept
+# listed for that reason).
+AGENTS.md
+README.md
+LICENSE
+.gitignore
+.gitattributes
+inbox/.gitkeep
+preview/.gitkeep
+tools/
+lib/
+!lib/profiles/*.3mf
+!lib/profiilit/*.3mf
+models/examples/
+# old name of models/examples/, listed so publishing deletes it from the public repo
+mallit/esimerkit/

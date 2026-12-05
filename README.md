@@ -1,21 +1,21 @@
-# Agentic CAD – kuvaile kappale, saat STEP-mallin
+# Agentic CAD – describe a part, get a STEP model
 
-Työtila 3D-tulostettavien osien suunnitteluun koodaavan tekoälyagentin (esim.
-[Claude Code](https://claude.com/claude-code)) kanssa. Kerrot sanoin, mitä tarvitset, ja
-pudotat halutessasi kuvan tai mittapiirroksen `inbox/`-kansioon. Agentti kirjoittaa
-parametrisen mallin (CadQuery tai OpenSCAD), renderöi siitä esikatselukuvat, tarkistaa ne
-itse ja korjaa, kunnes malli näyttää oikealta. Lopuksi saat valmiin tiedoston slicerille.
+A workspace for designing 3D-printable parts together with a coding AI agent (e.g.
+[Claude Code](https://claude.com/claude-code)). You say in words what you need, and if you
+like, drop a photo or a dimensioned drawing into `inbox/`. The agent writes a parametric
+model (CadQuery or OpenSCAD), renders preview images of it, checks them itself and fixes
+the model until it looks right. Finally you get a file ready for your slicer.
 
-- **STEP** on oletusmuoto: tarkka geometria, jonka Bambu Studio, OrcaSlicer, PrusaSlicer ja
-  CAD-ohjelmat (Fusion, FreeCAD, SolidWorks) avaavat suoraan.
-- **DXF** laserleikkaukseen ja levytöihin.
-- **STL** malleista, joista STEPiä ei saa (OpenSCAD, muokatut verkot).
-- Moniväriset (AMS) mallit, moniosaiset kokoonpanot ja Bambu Studion print profilet.
+- **STEP** is the default format: exact geometry that Bambu Studio, OrcaSlicer, PrusaSlicer
+  and CAD programs (Fusion, FreeCAD, SolidWorks) open directly.
+- **DXF** for laser cutting and sheet metal.
+- **STL** from models that cannot produce a STEP (OpenSCAD, edited meshes).
+- Multi-colour (AMS) models, multi-part assemblies and Bambu Studio print profiles.
 
-## Asennus
+## Installation
 
-Tarvitset gitin, Python 3:n ja OpenSCADin (2021.01 tai uudempi). Setup-skripti asentaa ne
-ja tekee työtilalle oman Python-ympäristön CadQuerylla (`.venv/`, noin 1,8 Gt).
+You need git, Python 3 and OpenSCAD (2021.01 or newer). The setup script installs them and
+creates a Python environment with CadQuery for the workspace (`.venv/`, about 1.8 GB).
 
 ```
 git clone https://github.com/Vilunki15/Agentic-CAD.git
@@ -24,63 +24,74 @@ tools/setup.sh                                             # Ubuntu / Debian
 powershell -ExecutionPolicy Bypass -File tools\setup.ps1   # Windows
 ```
 
-Kokeile, että kaikki toimii:
+Check that everything works:
 
 ```
-tools/build.sh kiinnityslevy --dxf                         # Linux
-powershell -ExecutionPolicy Bypass -File tools\build.ps1 kiinnityslevy -Dxf   # Windows
+tools/build.sh mounting_plate --dxf                                             # Linux
+powershell -ExecutionPolicy Bypass -File tools\build.ps1 mounting_plate -Dxf   # Windows
 ```
 
-Esikatselukuvat, STEP ja DXF ilmestyvät `preview/`-kansioon.
+The preview images, STEP and DXF appear in `preview/`.
 
-## Käyttö agentin kanssa
+## Using it with an agent
 
-Avaa agentti työtilan kansiossa (Claude Code: `claude`). Agentin ohjeet ovat tiedostossa
-[`AGENTS.md`](AGENTS.md), jonka Claude Code lukee `CLAUDE.md`:n kautta automaattisesti.
-Kirjoita esimerkiksi:
+Open the agent in the workspace folder (Claude Code: `claude`). The agent's instructions are
+in [`AGENTS.md`](AGENTS.md), which Claude Code reads automatically through `CLAUDE.md`.
+Write for example:
 
-> Tee seinäkiinnike 25 mm putkelle, kaksi M4-ruuvia, seinämä 3 mm
+> Make a wall bracket for a 25 mm pipe, two M4 screws, 3 mm wall
 
-> inboxissa on kuva rikkinäisestä nupista, tee siitä uusi. Halkaisija on 32 mm
+> there's a photo of a broken knob in the inbox, make a new one. The diameter is 32 mm
 
-Agentti näyttää kuvat ja kertoo oletuksensa. Iteroi vapaasti: "paksumpi seinämä", "lisää
-viiste alareunaan", "käännä kiinnike 90°". Kun sanot **"valmis"**, lopullinen tiedosto
-kirjoitetaan `export/`-kansioon.
+The agent shows the images and lists its assumptions. Iterate freely: "thicker wall", "add a
+chamfer to the bottom edge", "turn the bracket 90°". When you say **"done"**, the final file
+is written to `export/`.
 
-## Kansiot
+Talk to the agent in any language; it answers in yours. Your model and category names can
+be in any language too.
 
-| Kansio | Sisältö |
+## Folders
+
+| Folder | Contents |
 |---|---|
-| `inbox/` | Pudota tänne kuvat ja piirrokset. Agentti siirtää ne mallin `ref/`-kansioon. |
-| `preview/` | Viimeisimmän ajon esikatselukuvat ja 3D-malli slicerissä katsottavaksi. Tyhjenee joka ajolla. |
-| `mallit/<kategoria>/<nimi>/` | Yksi kansio per malli: lähdekoodi, `ref/`, `preview/`, `work/` |
-| `export/<kategoria>/` | Valmiit tiedostot (STEP / STL / DXF / 3MF). Ei gitissä, syntyy lähteestä uudelleen. |
-| `lib/` | Yhteiset apufunktiot: ruuvireiät, pyöristykset, ruukkupinnat, fontit, verkot |
-| `tools/` | `build.py` ja sen kuoret, setup-skriptit, Bambu Studio -apurit |
+| `inbox/` | Drop images and drawings here. The agent moves them to the model's `ref/` folder. |
+| `preview/` | Preview images of the latest run and the 3D model to look at in a slicer. Emptied on every run. |
+| `models/<category>/<name>/` | One folder per model: source code, `ref/`, `preview/`, `work/` |
+| `export/<category>/` | Finished files (STEP / STL / DXF / 3MF). Not in git, regenerated from the source. |
+| `lib/` | Shared helpers: screw holes, roundings, revolved surfaces, fonts, meshes |
+| `tools/` | `build.py` and its wrappers, setup scripts, Bambu Studio helpers, `migrate.py` |
 
-## Komennot käsin
+## Commands by hand
 
-Agentti ajaa nämä itse, mutta ne toimivat myös suoraan. Liput ovat suomeksi.
+The agent runs these itself, but they also work directly.
 
 ```
-tools/build.sh <nimi>               # esikatselukuvat
-tools/build.sh <nimi> --testi       # + testi-STL ja manifold-tarkistus
-tools/build.sh <nimi> --dxf         # + DXF-poikkileikkaus ja sen kuva
-tools/build.sh <nimi> --export      # + lopullinen STEP/STL (ja DXF) export/-kansioon
-tools/build.sh <nimi> --osa kansi   # moniosaisen mallin yksi osa
-tools/build.sh <nimi> --profiili    # Bambu Studio -print profile (vaatii pohjan, ks. lib/profiilit)
+tools/build.sh <name>               # preview images
+tools/build.sh <name> --test        # + test STL and manifold check
+tools/build.sh <name> --dxf         # + DXF cross-section and its image
+tools/build.sh <name> --export      # + final STEP/STL (and DXF) into export/
+tools/build.sh <name> --part lid    # one part of a multi-part model
+tools/build.sh <name> --profile     # Bambu Studio print profile (needs a template, see lib/profiles)
 ```
 
-Windowsissa samat liput ovat muodossa `-Testi`, `-Dxf`, `-Export`, `-Osa kansi`,
-`-Profiili`.
+On Windows the same flags are `-Test`, `-Dxf`, `-Export`, `-Part lid`, `-Profile`.
 
-## Oma malli ilman agenttia
+## A model without an agent
 
-Malli on tavallinen Python-tiedosto `mallit/<kategoria>/<nimi>/<nimi>.py`, joka määrittelee
-`result`-muuttujan (CadQuery Workplane). Mitat ovat muuttujina tiedoston alussa. Katso
-esimerkki: [`mallit/esimerkit/kiinnityslevy`](mallit/esimerkit/kiinnityslevy/kiinnityslevy.py).
+A model is a plain Python file `models/<category>/<name>/<name>.py` that defines a `result`
+variable (a CadQuery Workplane). The dimensions are variables at the top of the file. See
+the example: [`models/examples/mounting_plate`](models/examples/mounting_plate/mounting_plate.py).
 
-## Lisenssi
+## Upgrading from the Finnish version
 
-MIT, © Vilunki15. Saat käyttää, muokata ja jakaa vapaasti, kunhan tekijänoikeusilmoitus
-säilyy. Ks. [LICENSE](LICENSE).
+Earlier versions used Finnish names (`mallit/`, `--testi`, `lib/yleiset.scad`, `osat = {...}`
+…). They keep working, and the build prints a note about them. To switch an existing
+workspace to the new names, run `python tools/migrate.py` (dry run) and then
+`python tools/migrate.py --apply --verify`, or just ask your agent to migrate – the steps
+are in [`AGENTS.md`](AGENTS.md#migrating-from-the-finnish-interface). Your model names are
+not changed.
+
+## License
+
+MIT, © Vilunki15. You may use, modify and share freely as long as the copyright notice is
+kept. See [LICENSE](LICENSE).

@@ -1,52 +1,58 @@
 #!/usr/bin/env python3
-"""Cross-platform build for one model in mallit/<kategoria>/<nimi>/ (Windows + Linux).
+"""Cross-platform build for one model in models/<category>/<name>/ (Windows + Linux).
 
-    python tools/build.py <nimi> [--testi] [--export] [--osa OSA]
+    python tools/build.py <name> [--test] [--export] [--part PART] [--dxf] [--profile [T]]
 
-Models are grouped by category: mallit/<kategoria>/<nimi>/. <nimi> is unique across
-categories and is looked up from all of them (kategoria/nimi also works). The category
-also groups the exports: everything goes to export/<kategoria>/.
+Models are grouped by category: models/<category>/<name>/. <name> is unique across
+categories and is looked up from all of them (category/name also works). The category
+also groups the exports: everything goes to export/<category>/.
 
 Model source is either
-    <nimi>.scad   OpenSCAD  -> previews, STL
-    .py with `verkko = trimesh.Trimesh`  (edited STL, lib/verkko.py) -> previews, STL
-    <nimi>.py     CadQuery  -> previews, STL, STEP
+    <name>.scad   OpenSCAD  -> previews, STL
+    .py with `mesh = trimesh.Trimesh`  (edited STL, lib/meshtools.py) -> previews, STL
+    <name>.py     CadQuery  -> previews, STL, STEP
 If both exist they split the work: .scad renders the previews and meshes the STL, .py is
-evaluated on --export only and writes the STEP. --lahde forces one source to do everything.
+evaluated on --export only and writes the STEP. --source forces one source to do everything.
 
-(default)  preview PNGs only         -> <malli>/preview/{iso,front,side,top}.png
-                                        + copies in preview/<nimi>_*.png (top level, emptied
+(default)  preview PNGs only         -> <model>/preview/{iso,front,side,top}.png
+                                        + copies in preview/<name>_*.png (top level, emptied
                                         on every build: always the latest previews only)
                                         + the 3D model in preview/ for a look in the slicer:
-                                        <nimi>.step (CadQuery, varit as one assembly) or
-                                        <nimi>.stl (mesh models; .scad models with --testi)
---testi    also a test STL           -> <malli>/work/<nimi>.stl        (not in git)
---export   also the FINAL file       -> export/<kategoria>/<nimi>.step  (CadQuery: STEP is the
+                                        <name>.step (CadQuery, `colors` as one assembly) or
+                                        <name>.stl (mesh models; .scad models with --test)
+--test     also a test STL           -> <model>/work/<name>.stl        (not in git)
+--export   also the FINAL file       -> export/<category>/<name>.step  (CadQuery: STEP is the
                                         primary format, no STL/3MF is exported next to it)
-                                        export/<kategoria>/<nimi>.stl   (OpenSCAD-only models)
---dxf      also a DXF drawing per part (laser/plate cutting, CAD) -> preview/<nimi>.dxf +
-           <malli>/preview/dxf.png; with --export also export/<kategoria>/<nimi>.dxf.
+                                        export/<category>/<name>.stl   (OpenSCAD-only models)
+--dxf      also a DXF drawing per part (laser/plate cutting, CAD) -> preview/<name>.dxf +
+           <model>/preview/dxf.png; with --export also export/<category>/<name>.dxf.
            CadQuery: exact section (true arcs) at the model's `dxf_z` (default: mid-height),
-           or the model's own `dxf = {"nimi": shape_or_2d, ...}` (then written without --dxf too).
-           .scad / mesh models: section of the test STL (implies --testi).
---osa X    one part of a multi-part model: .scad gets -D osa="X", .py uses osat["X"];
-           output files are named <nimi>_X.*
-A multi-part model (`osat` with several parts, or a .scad built with --osa) exports into
-its own project folder export/<kategoria>/<nimi>/<nimi>_<osa>.*; single-part models stay
-directly in export/<kategoria>/.
---lahde T  force source type (py|scad) when both exist
+           or the model's own `dxf = {"name": shape_or_2d, ...}` (then written without --dxf too).
+           .scad / mesh models: section of the test STL (implies --test).
+--part X   one part of a multi-part model: .scad gets -D part="X", .py uses parts["X"];
+           output files are named <name>_X.*
+A multi-part model (`parts` with several parts, or a .scad built with --part) exports into
+its own project folder export/<category>/<name>/<name>_<part>.*; single-part models stay
+directly in export/<category>/.
+--source T force source type (py|scad) when both exist
+--profile [T]  also a Bambu Studio print profile export/<category>/<name>.3mf from the
+           template lib/profiles/<T>_template.3mf (default: longest prefix of <name>)
 
-A `varit` model may also define `sarja = {"tiedosto": varit | callable}` (+ `sarja_kansio`):
---export then also writes every variant to export/<kategoria>/<sarja_kansio>/, --testi renders them all
-into preview/sarja.png.
+A `colors` model may also define `series = {"file": colors | callable}` (+ `series_folder`):
+--export then also writes every variant to export/<category>/<series_folder>/, --test renders
+them all into <model>/preview/series.png.
 
-A CadQuery model module defines `result` (one part) or `osat = {"kansi": ..., ...}`.
-A multi-part CadQuery model may add `kokoonpano = {"nimi": (shape, "#rrggbb[aa]"), ...}`: the
-plain {iso,front,side,top}.png then show that assembly, the parts keep their _<osa> previews.
+A CadQuery model module defines `result` (one part) or `parts = {"lid": ..., ...}`.
+A multi-part CadQuery model may add `assembly = {"name": (shape, "#rrggbb[aa]"), ...}`: the
+plain {iso,front,side,top}.png then show that assembly, the parts keep their _<part> previews.
 The assembly is never exported.
-A part may itself be multi-colour: `osat = {"kansi": {"pohja": (shape, "#hex"), "teksti": ...}}`
-is written like a `varit` model, one STEP assembly <nimi>_kansi.step with a body per colour.
-An OpenSCAD multi-part model uses an `osa = "kaikki";` variable (see CLAUDE.md).
+A part may itself be multi-colour: `parts = {"lid": {"base": (shape, "#hex"), "text": ...}}`
+is written like a `colors` model, one STEP assembly <name>_lid.step with a body per colour.
+An OpenSCAD multi-part model uses a `part = "all";` variable (see AGENTS.md).
+
+Old Finnish names (models in mallit/, osat/varit/kokoonpano/sarja/sarja_kansio/verkko,
+the .scad variable `osa`, --testi/--osa/--lahde/--profiili, lib/profiilit/*_pohja.3mf) still
+work and print a notice; `python tools/migrate.py` converts a workspace to the new names.
 
 OpenSCAD is looked up from $OPENSCAD, PATH, then the usual install locations.
 On Linux without a display, `xvfb-run` is used automatically for PNG rendering.
@@ -55,18 +61,29 @@ import argparse
 import importlib.util
 import os
 import pathlib
+import re
 import shutil
 import subprocess
 import sys
 import time
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-MALLIT = ROOT / "mallit"
+MODELS = ROOT / "models"
+LEGACY_MODELS = ROOT / "mallit"     # old folder name, still searched
 PREVIEW = ROOT / "preview"          # top-level copies of the latest build's previews
-EXPORT = ROOT / "export"            # set to export/<kategoria> in main()
+EXPORT = ROOT / "export"            # set to export/<category> in main()
 RENDERED = []                       # preview PNGs written in this run
+LEGACY_USED = []                    # old names seen in this run (one notice at the end)
 VIEWS = {"iso": "55,0,25", "front": "90,0,0", "side": "90,0,90", "top": "0,0,0"}
 COMMON = ["--imgsize=1000,1000", "--colorscheme=Tomorrow", "--viewall", "--autocenter"]
+
+# model attribute: (new name, old Finnish name)
+MODEL_ATTRS = {"parts": "osat", "colors": "varit", "assembly": "kokoonpano", "series": "sarja",
+               "series_folder": "sarja_kansio", "mesh": "verkko"}
+OLD_LIB_PY = re.compile(r"^\s*(from|import)\s+(fontit|orgaaninen|ruukku|verkko)\b", re.M)
+OLD_LIB_SCAD = re.compile(r"lib/(yleiset|ruukku)\.scad")
+OLD_LIB_NEW = {"fontit": "fonts", "orgaaninen": "organic", "verkko": "meshtools", "yleiset": "common",
+               "ruukku": "revolve"}
 
 
 def say(msg):
@@ -76,6 +93,36 @@ def say(msg):
 def die(msg):
     say(f"ERROR: {msg}")
     sys.exit(1)
+
+
+def legacy(what):
+    if what not in LEGACY_USED:
+        LEGACY_USED.append(what)
+
+
+def _fits(name, value):
+    """Does `value` look like the model attribute `name`? (A helper variable that happens to
+    have the same name, e.g. a list called `parts`, is not mistaken for the model output.)"""
+    if name == "mesh":
+        return type(value).__module__.split(".")[0] == "trimesh"
+    if name == "series_folder":
+        return isinstance(value, str)
+    return isinstance(value, dict)
+
+
+def model_attr(mod, name):
+    """Model attribute by its new name, falling back to the old Finnish one."""
+    old = MODEL_ATTRS.get(name)
+    if hasattr(mod, name) and (_fits(name, getattr(mod, name)) or not (old and hasattr(mod, old))):
+        return getattr(mod, name)
+    if old and hasattr(mod, old):
+        legacy(f"`{old}` (now `{name}`)")
+        return getattr(mod, old)
+    return None
+
+
+def has_attr(mod, name):
+    return model_attr(mod, name) is not None
 
 
 # ---------- OpenSCAD ----------
@@ -103,10 +150,10 @@ def openscad_cmd():
     return cmd
 
 
-def run_openscad(out, extra, scad, yritykset=3):
+def run_openscad(out, extra, scad, attempts=3):
     out.parent.mkdir(parents=True, exist_ok=True)
     cmd = [*openscad_cmd(), "-o", str(out), *extra, str(scad)]
-    for yritys in range(1, yritykset + 1):
+    for attempt in range(1, attempts + 1):
         r = subprocess.run(cmd, capture_output=True, text=True)
         text = r.stdout + r.stderr
         for line in text.splitlines():
@@ -117,8 +164,8 @@ def run_openscad(out, extra, scad, yritykset=3):
         # Windows: PNG write occasionally fails with exit 1 and no message (file briefly locked
         # by indexer/AV). Retry a couple of times before giving up; a real .scad error shows
         # an ERROR line above and repeats identically.
-        if yritys < yritykset and "ERROR" not in text:
-            say(f"  openscad exit {r.returncode}, retry {yritys}/{yritykset - 1}")
+        if attempt < attempts and "ERROR" not in text:
+            say(f"  openscad exit {r.returncode}, retry {attempt}/{attempts - 1}")
             time.sleep(1.5)
             continue
         for line in text.strip().splitlines()[-3:]:
@@ -146,32 +193,49 @@ def export_scad(scad, out, extra=()):
 
 # ---------- OpenSCAD model ----------
 
-def projektikansio(nimi):
-    """Multi-part model: its exports go to export/<kategoria>/<nimi>/ instead of the category
+def project_folder(name):
+    """Multi-part model: its exports go to export/<category>/<name>/ instead of the category
     folder, so a project's parts stay together. Single-file models stay in the category."""
     global EXPORT
-    if EXPORT.name != nimi:
-        EXPORT = EXPORT / nimi
+    if EXPORT.name != name:
+        EXPORT = EXPORT / name
 
 
-def build_scad(nimi, scad, a, paths, stl_export=True):
-    if a.osa:
-        projektikansio(nimi)
-    extra = [f'-Dosa="{a.osa}"'] if a.osa else []
+def scad_part_var(scad):
+    """Name of the part selector variable of a .scad model: `part`, or the old `osa`."""
+    src = scad.read_text(encoding="utf-8", errors="replace")
+    for old in dict.fromkeys(OLD_LIB_SCAD.findall(src)):
+        legacy(f"lib/{old}.scad (now lib/{OLD_LIB_NEW[old]}.scad)")
+    if re.search(r"^\s*part\s*=", src, re.M):
+        return "part"
+    if re.search(r"^\s*osa\s*=", src, re.M):
+        legacy("the .scad variable `osa` (now `part`)")
+        return "osa"
+    return "part"
+
+
+def build_scad(name, scad, a, paths, stl_export=True):
+    if a.part:
+        project_folder(name)
+    extra = [f'-D{scad_part_var(scad)}="{a.part}"'] if a.part else []
+    if not a.part:
+        scad_part_var(scad)                             # notices only
     render_previews(scad, paths["preview"], paths["suffix"], extra)
-    if a.testi:
+    if a.test:
         stl = paths["work"] / f"{paths['fname']}.stl"
         export_scad(scad, stl, extra)
         shutil.copyfile(stl, PREVIEW / stl.name)        # 3D look in the slicer
     if a.export and stl_export:
         export_scad(scad, EXPORT / f"{paths['fname']}.stl", extra)
     if a.dxf and stl_export:
-        dxf_stlsta(paths["work"] / f"{paths['fname']}.stl", a, paths)
+        dxf_from_stl(paths["work"] / f"{paths['fname']}.stl", a, paths)
 
 
 # ---------- CadQuery model ----------
 
 def load_model(path):
+    for _, old in dict.fromkeys(OLD_LIB_PY.findall(path.read_text(encoding="utf-8", errors="replace"))):
+        legacy(f"lib/{old}.py (now lib/{OLD_LIB_NEW[old]}.py)")
     sys.path.insert(0, str(path.parent))
     sys.path.insert(0, str(ROOT / "lib"))
     spec = importlib.util.spec_from_file_location(path.stem, path)
@@ -189,68 +253,69 @@ def cq_export(obj, path):
     cq.exporters.export(obj, str(path), tolerance=0.05, angularTolerance=0.1)
     if path.suffix == ".step":
         shape = obj.val() if isinstance(obj, cq.Workplane) else obj
-        tarkista_step(path, len(shape.Solids()))
+        check_step(path, len(shape.Solids()))
     say(f"export   {path}")
 
 
-def tarkista_step(path, odotetut):
+def check_step(path, expected):
     """Read the STEP back: every solid must survive as a closed solid.
 
     An in-memory shape can pass isValid() and still be written as open shells (e.g. raw
     offset2D curves), which slicers then show as broken geometry.
     """
     import cadquery as cq
-    luettu = cq.importers.importStep(str(path)).val()
-    saatiin = len(luettu.Solids())
-    auki = sum(1 for sh in luettu.Shells() if not sh.Closed())
-    if saatiin != odotetut or auki:
-        die(f"STEP round-trip failed for {path}: {saatiin}/{odotetut} solids, {auki} open shells")
+    read = cq.importers.importStep(str(path)).val()
+    got = len(read.Solids())
+    open_shells = sum(1 for sh in read.Shells() if not sh.Closed())
+    if got != expected or open_shells:
+        die(f"STEP round-trip failed for {path}: {got}/{expected} solids, {open_shells} open shells")
 
 
-def build_cq(nimi, py, a, paths, vain_step=False):
+def build_cq(name, py, a, paths, step_only=False):
     try:
         import cadquery as cq
     except ImportError:
         die("cadquery not installed in this Python. Run tools/setup.sh (Linux) or tools/setup.ps1 (Windows).")
     mod = load_model(py)
-    if hasattr(mod, "verkko"):
-        build_verkko(nimi, mod.verkko, a, paths)
+    mesh = model_attr(mod, "mesh")
+    if mesh is not None and _fits("mesh", mesh):
+        build_mesh(name, mesh, a, paths)
         return
-    if hasattr(mod, "varit"):
-        build_cq_varit(nimi, mod.varit, a, paths, vain_step)
-        if hasattr(mod, "sarja") and (a.export or a.testi):
-            build_cq_sarja(mod, a, paths)
+    if has_attr(mod, "colors"):
+        build_cq_colors(name, model_attr(mod, "colors"), a, paths, step_only)
+        if has_attr(mod, "series") and (a.export or a.test):
+            build_cq_series(mod, a, paths)
         return
-    if hasattr(mod, "osat"):
-        parts = dict(mod.osat)
+    if has_attr(mod, "parts"):
+        parts = dict(model_attr(mod, "parts"))
         if len(parts) > 1:
-            projektikansio(nimi)
-        if a.osa:
-            if a.osa not in parts:
-                die(f"osa '{a.osa}' not in osat: {list(parts)}")
-            parts = {a.osa: parts[a.osa]}
-        elif hasattr(mod, "kokoonpano") and not vain_step:
-            stls = render_varit(varit_osat(nimi, mod.kokoonpano), paths, "_kokoonpano")
+            project_folder(name)
+        if a.part:
+            if a.part not in parts:
+                die(f"part '{a.part}' not in parts: {list(parts)}")
+            parts = {a.part: parts[a.part]}
+        elif has_attr(mod, "assembly") and not step_only:
+            stls = render_colors(color_bodies(name, model_attr(mod, "assembly")), paths, "_assembly")
             for p in stls.values():
                 p.unlink()
     elif hasattr(mod, "result"):
         parts = {"": mod.result}
     else:
-        die("CadQuery model must define `result` or `osat`")
+        die("CadQuery model must define `result` or `parts`")
 
     work = paths["work"]
     work.mkdir(parents=True, exist_ok=True)
-    for osa, obj in parts.items():
-        suffix = f"_{osa}" if osa else ""
-        fname = f"{nimi}{suffix}"
-        if isinstance(obj, dict):                   # multi-colour part, same as a varit model
-            build_cq_varit(fname, obj, a, paths, vain_step, suffix)
+    for part, obj in parts.items():
+        suffix = f"_{part}" if part else ""
+        fname = f"{name}{suffix}"
+        if isinstance(obj, dict):                   # multi-colour part, same as a colors model
+            build_cq_colors(fname, obj, a, paths, step_only, suffix)
             continue
         shape = obj.val() if isinstance(obj, cq.Workplane) else obj
         valid = shape.isValid()
         say(f"part     {fname}   Valid: {'yes' if valid else 'NO'}")
 
-        if not vain_step:
+        if not step_only:
             if valid:
                 cq_export(obj, PREVIEW / f"{fname}.step")   # 3D look in the slicer
             stl = work / f"{fname}.stl"
@@ -261,7 +326,7 @@ def build_cq(nimi, py, a, paths, vain_step=False):
                 render_previews(tmp, paths["preview"], suffix)
             finally:
                 tmp.unlink(missing_ok=True)
-            if not a.testi and not a.export:
+            if not a.test and not a.export:
                 stl.unlink()
 
         if a.export:
@@ -272,32 +337,32 @@ def build_cq(nimi, py, a, paths, vain_step=False):
             cq_export(obj, EXPORT / f"{fname}.step")
 
     if hasattr(mod, "dxf"):
-        for osa, obj in mod.dxf.items():
-            if not a.osa or a.osa == osa:
-                vie_dxf(obj, f"{nimi}_{osa}" if osa else nimi, a, paths, getattr(mod, "dxf_z", None))
+        for part, obj in mod.dxf.items():
+            if not a.part or a.part == part:
+                write_dxf(obj, f"{name}_{part}" if part else name, a, paths, getattr(mod, "dxf_z", None))
     elif a.dxf:
-        for osa, obj in parts.items():
+        for part, obj in parts.items():
             if isinstance(obj, dict):               # multi-colour part: section all bodies
-                obj = cq.Compound.makeCompound([varit_osat(osa, {k: v})[k][1] for k, v in obj.items()])
-            vie_dxf(obj, f"{nimi}_{osa}" if osa else nimi, a, paths, getattr(mod, "dxf_z", None))
+                obj = cq.Compound.makeCompound([color_bodies(part, {k: v})[k][1] for k, v in obj.items()])
+            write_dxf(obj, f"{name}_{part}" if part else name, a, paths, getattr(mod, "dxf_z", None))
 
 
-def build_verkko(nimi, verkko, a, paths):
-    """Mesh model (`verkko = trimesh.Trimesh`, see lib/verkko.py): an edited STL.
+def build_mesh(name, mesh, a, paths):
+    """Mesh model (`mesh = trimesh.Trimesh`, see lib/meshtools.py): an edited STL.
 
     The source is a mesh, so the export is an STL (there is no exact geometry for STEP).
-    Previews come from work/<nimi>.stl like for CadQuery models.
+    Previews come from work/<name>.stl like for CadQuery models.
     """
     import trimesh
-    if not isinstance(verkko, trimesh.Trimesh):
-        die("`verkko` must be a trimesh.Trimesh (use verkko.verkoksi())")
-    valid = verkko.is_watertight and verkko.is_winding_consistent
-    say(f"mesh     {nimi}   {len(verkko.faces)} tris, {verkko.volume:.0f} mm3   "
+    if not isinstance(mesh, trimesh.Trimesh):
+        die("`mesh` must be a trimesh.Trimesh (use meshtools.to_trimesh())")
+    valid = mesh.is_watertight and mesh.is_winding_consistent
+    say(f"mesh     {name}   {len(mesh.faces)} tris, {mesh.volume:.0f} mm3   "
         f"Simple: {'yes' if valid else 'no'}")
     work = paths["work"]
     work.mkdir(parents=True, exist_ok=True)
     stl = work / f"{paths['fname']}.stl"
-    verkko.export(str(stl))
+    mesh.export(str(stl))
     tmp = work / f"_import{paths['suffix']}.scad"
     tmp.write_text(f'import("{stl.name}");\n', encoding="utf-8")
     try:
@@ -313,14 +378,14 @@ def build_verkko(nimi, verkko, a, paths):
         shutil.copyfile(stl, out)
         say(f"export   {out}")
     if a.dxf:
-        dxf_stlsta(stl, a, paths)
-    if not a.testi and not a.export:
+        dxf_from_stl(stl, a, paths)
+    if not a.test and not a.export:
         stl.unlink()
 
 
 # ---------- DXF ----------
 
-def vie_dxf(obj, fname, a, paths, z=None):
+def write_dxf(obj, fname, a, paths, z=None):
     """2D drawing as DXF: a 3D solid is sectioned at z (default: mid-height) and moved to z=0,
     2D content (faces, wires, sketch) is written as is. OCC keeps true arcs and splines."""
     import cadquery as cq
@@ -331,35 +396,35 @@ def vie_dxf(obj, fname, a, paths, z=None):
     if shape.Solids():
         bb = shape.BoundingBox()
         zz = (bb.zmin + bb.zmax) / 2 if z is None else z
-        poikki = cq.Workplane("XY").add(shape).section(zz).val().translate((0, 0, -zz))
+        section = cq.Workplane("XY").add(shape).section(zz).val().translate((0, 0, -zz))
     else:
-        poikki = shape
-    kohteet = [paths["work"] / f"{fname}.dxf", PREVIEW / f"{fname}.dxf"]
+        section = shape
+    targets = [paths["work"] / f"{fname}.dxf", PREVIEW / f"{fname}.dxf"]
     if a.export:
-        kohteet.append(EXPORT / f"{fname}.dxf")
-    for k in kohteet:
-        k.parent.mkdir(parents=True, exist_ok=True)
-        cq.exporters.export(cq.Workplane("XY").add(poikki), str(k))
-        say(f"export   {k}")
-    render_dxf(kohteet[0], paths, fname)
+        targets.append(EXPORT / f"{fname}.dxf")
+    for t in targets:
+        t.parent.mkdir(parents=True, exist_ok=True)
+        cq.exporters.export(cq.Workplane("XY").add(section), str(t))
+        say(f"export   {t}")
+    render_dxf(targets[0], paths, fname)
 
 
-def dxf_stlsta(stl, a, paths, z=None):
+def dxf_from_stl(stl, a, paths, z=None):
     """DXF of a mesh model: OpenSCAD section of the test STL at z (default: mid-height)."""
     zz = sum(stl_z(stl)) / 2 if z is None else z
     tmp = stl.parent / "_dxf.scad"
     tmp.write_text(f'projection(cut=true) translate([0,0,{-zz:.4f}]) import("{stl.name}");\n',
                    encoding="utf-8")
-    kohteet = [stl.with_suffix(".dxf"), PREVIEW / f"{stl.stem}.dxf"]
+    targets = [stl.with_suffix(".dxf"), PREVIEW / f"{stl.stem}.dxf"]
     if a.export:
-        kohteet.append(EXPORT / f"{stl.stem}.dxf")
+        targets.append(EXPORT / f"{stl.stem}.dxf")
     try:
-        for k in kohteet:
-            run_openscad(k, [], tmp)
-            say(f"export   {k}")
+        for t in targets:
+            run_openscad(t, [], tmp)
+            say(f"export   {t}")
     finally:
         tmp.unlink(missing_ok=True)
-    render_dxf(kohteet[0], paths, stl.stem)
+    render_dxf(targets[0], paths, stl.stem)
 
 
 def stl_z(stl):
@@ -377,8 +442,8 @@ def stl_z(stl):
 
 
 def render_dxf(dxf, paths, fname):
-    """Top-view PNG of a DXF (what a laser would cut) -> <malli>/preview/dxf[_osa].png."""
-    tmp = dxf.parent / "_dxf_kuva.scad"
+    """Top-view PNG of a DXF (what a laser would cut) -> <model>/preview/dxf[_part].png."""
+    tmp = dxf.parent / "_dxf_image.scad"
     tmp.write_text(f'linear_extrude(1) import("{dxf.name}");\n', encoding="utf-8")
     png = paths["preview"] / f"dxf{fname[len(paths['fname']) - len(paths['suffix']):]}.png"
     try:
@@ -390,38 +455,38 @@ def render_dxf(dxf, paths, fname):
     say(f"preview  {png}")
 
 
-def build_cq_varit(nimi, varit, a, paths, vain_step=False, suffix=""):
+def build_cq_colors(name, colors, a, paths, step_only=False, suffix=""):
     """Multi-colour print: one object, one body per filament.
 
-    `varit = {"runko": (shape, "#2e7d32"), "teksti": shape, ...}` (colour optional).
-    STEP -> export/<nimi>.step as an assembly, one named + coloured solid per entry
+    `colors = {"body": (shape, "#2e7d32"), "text": shape, ...}` (colour optional).
+    STEP -> export/<name>.step as an assembly, one named + coloured solid per entry
     (the slicer loads it as one object with a part per colour). No STL is exported.
-    `suffix` names the previews of one multi-colour part of a multi-part model (_<osa>).
+    `suffix` names the previews of one multi-colour part of a multi-part model (_<part>).
     """
-    osat = varit_osat(nimi, varit)
-    if not vain_step:
-        stls = render_varit(osat, paths, nimi, suffix)
-        if not a.testi and not a.export:
+    bodies = color_bodies(name, colors)
+    if not step_only:
+        stls = render_colors(bodies, paths, name, suffix)
+        if not a.test and not a.export:
             for p in stls.values():
                 p.unlink()
-        if all(o[3] for o in osat.values()):
-            vie_varit(nimi, osat, PREVIEW)                # 3D look in the slicer, one assembly
+        if all(b[3] for b in bodies.values()):
+            write_colors(name, bodies, PREVIEW)           # 3D look in the slicer, one assembly
 
     if a.export:
-        vie_varit(nimi, osat, EXPORT)
+        write_colors(name, bodies, EXPORT)
 
 
-def render_varit(osat, paths, stem, suffix=""):
-    """Coloured previews of varit_osat() bodies; returns the work/<stem>_<vari>.stl meshes."""
+def render_colors(bodies, paths, stem, suffix=""):
+    """Coloured previews of color_bodies(); returns the work/<stem>_<colour>.stl meshes."""
     work = paths["work"]
     work.mkdir(parents=True, exist_ok=True)
     stls = {}
-    for vari, (obj, _, hexa, _) in osat.items():
-        stls[vari] = work / f"{stem}_{vari}.stl"
-        cq_export(obj, stls[vari])
-    tmp = work / "_import_varit.scad"
-    tmp.write_text("".join(f'color("{osat[v][2]}") import("{p.name}");\n'
-                           for v, p in stls.items()), encoding="utf-8")
+    for colour, (obj, _, hexa, _) in bodies.items():
+        stls[colour] = work / f"{stem}_{colour}.stl"
+        cq_export(obj, stls[colour])
+    tmp = work / "_import_colors.scad"
+    tmp.write_text("".join(f'color("{bodies[c][2]}") import("{p.name}");\n'
+                           for c, p in stls.items()), encoding="utf-8")
     try:
         render_previews(tmp, paths["preview"], suffix)
     finally:
@@ -429,66 +494,66 @@ def render_varit(osat, paths, stem, suffix=""):
     return stls
 
 
-def varit_osat(nimi, varit):
-    """varit-dict -> {vari: (obj, shape, hexa, valid)}, prints validity per body."""
+def color_bodies(name, colors):
+    """colors dict -> {colour: (obj, shape, hexa, valid)}, prints validity per body."""
     import cadquery as cq
-    oletus = ["#2e7d32", "#f5f5f5", "#1565c0", "#c62828"]
-    osat = {}
-    for i, (vari, v) in enumerate(varit.items()):
-        obj, hexa = v if isinstance(v, tuple) else (v, oletus[i % len(oletus)])
+    default = ["#2e7d32", "#f5f5f5", "#1565c0", "#c62828"]
+    bodies = {}
+    for i, (colour, v) in enumerate(colors.items()):
+        obj, hexa = v if isinstance(v, tuple) else (v, default[i % len(default)])
         shape = obj.val() if isinstance(obj, cq.Workplane) else obj
         valid = shape.isValid()
-        say(f"body     {nimi}_{vari}   Valid: {'yes' if valid else 'NO'}   V={shape.Volume():.1f} mm3")
-        osat[vari] = (obj, shape, hexa, valid)
-    return osat
+        say(f"body     {name}_{colour}   Valid: {'yes' if valid else 'NO'}   V={shape.Volume():.1f} mm3")
+        bodies[colour] = (obj, shape, hexa, valid)
+    return bodies
 
 
-def vie_varit(nimi, osat, kohde):
-    """One STEP assembly <kohde>/<nimi>.step, one named + coloured body per colour."""
+def write_colors(name, bodies, target):
+    """One STEP assembly <target>/<name>.step, one named + coloured body per colour."""
     import cadquery as cq
-    if not all(o[3] for o in osat.values()):
+    if not all(b[3] for b in bodies.values()):
         die("Refusing to export an invalid shape")
-    assy = cq.Assembly(name=nimi)
-    for vari, (_, shape, hexa, _) in osat.items():
+    assy = cq.Assembly(name=name)
+    for colour, (_, shape, hexa, _) in bodies.items():
         rgb = [int(hexa.lstrip("#")[k:k + 2], 16) / 255 for k in (0, 2, 4)]
-        assy.add(shape, name=vari, color=cq.Color(*rgb, 1.0))
-    step = kohde / f"{nimi}.step"
+        assy.add(shape, name=colour, color=cq.Color(*rgb, 1.0))
+    step = target / f"{name}.step"
     step.parent.mkdir(parents=True, exist_ok=True)
     assy.export(str(step), exportType="STEP")
-    tarkista_step(step, sum(len(o[1].Solids()) for o in osat.values()))
-    say(f"export   {step}   ({len(osat)} bodies, round-trip ok)")
+    check_step(step, sum(len(b[1].Solids()) for b in bodies.values()))
+    say(f"export   {step}   ({len(bodies)} bodies, round-trip ok)")
 
 
-def build_cq_sarja(mod, a, paths):
-    """Series of variants: `sarja = {"tiedosto": varit_dict | callable -> varit_dict}`.
+def build_cq_series(mod, a, paths):
+    """Series of variants: `series = {"file": colors_dict | callable -> colors_dict}`.
 
-    --export writes each into export/<kategoria>/<sarja_kansio>/ (default: model name).
-    --testi  renders all of them side by side into preview/sarja.png (top view).
+    --export writes each into export/<category>/<series_folder>/ (default: model name).
+    --test   renders all of them side by side into <model>/preview/series.png (top view).
     """
-    kansio = getattr(mod, "sarja_kansio", paths["fname"])
-    work = paths["work"] / "sarja"
+    folder = model_attr(mod, "series_folder") or paths["fname"]
+    work = paths["work"] / "series"
     work.mkdir(parents=True, exist_ok=True)
-    rivit, x, y, korkein = [], 0.0, 0.0, 0.0
-    per_rivi = 7                     # previews: this many variants per row
-    for n, (tiedosto, v) in enumerate(mod.sarja.items()):
-        osat = varit_osat(tiedosto, v() if callable(v) else v)
+    rows, x, y, tallest = [], 0.0, 0.0, 0.0
+    per_row = 7                      # previews: this many variants per row
+    for n, (fname, v) in enumerate(model_attr(mod, "series").items()):
+        bodies = color_bodies(fname, v() if callable(v) else v)
         if a.export:
-            vie_varit(tiedosto, osat, EXPORT / kansio)
-        if a.testi:
-            bb = next(iter(osat.values()))[1].BoundingBox()
-            if n and n % per_rivi == 0:
-                x, y, korkein = 0.0, y - korkein - 10, 0.0
-            korkein = max(korkein, bb.ylen)
+            write_colors(fname, bodies, EXPORT / folder)
+        if a.test:
+            bb = next(iter(bodies.values()))[1].BoundingBox()
+            if n and n % per_row == 0:
+                x, y, tallest = 0.0, y - tallest - 10, 0.0
+            tallest = max(tallest, bb.ylen)
             x += -bb.xmin if x else 0
-            for vari, (obj, _, hexa, _) in osat.items():
-                stl = work / f"{tiedosto}_{vari}.stl"
+            for colour, (obj, _, hexa, _) in bodies.items():
+                stl = work / f"{fname}_{colour}.stl"
                 cq_export(obj, stl)
-                rivit.append(f'translate([{x:.2f},{y:.2f},0]) color("{hexa}") import("{stl.name}");\n')
+                rows.append(f'translate([{x:.2f},{y:.2f},0]) color("{hexa}") import("{stl.name}");\n')
             x += bb.xmax + 5
-    if a.testi and rivit:
-        tmp = work / "_sarja.scad"
-        tmp.write_text("".join(rivit), encoding="utf-8")
-        png = paths["preview"] / "sarja.png"
+    if a.test and rows:
+        tmp = work / "_series.scad"
+        tmp.write_text("".join(rows), encoding="utf-8")
+        png = paths["preview"] / "series.png"
         try:
             run_openscad(png, ["--imgsize=2400,1400", "--colorscheme=Tomorrow", "--viewall",
                                "--autocenter", "--camera=0,0,0,0,0,0,140"], tmp)
@@ -500,52 +565,72 @@ def build_cq_sarja(mod, a, paths):
 
 # ---------- Bambu Studio print profile ----------
 
-def build_profiili(a, paths):
-    """work/<fname>.stl + template project -> sliced export/<fname>.3mf (see profiili.py)."""
+def profile_templates():
+    """{prefix: path} of lib/profiles/<prefix>_template.3mf (+ old lib/profiilit/*_pohja.3mf)."""
+    found = {}
+    for folder, ending in ((ROOT / "lib" / "profiilit", "_pohja.3mf"), (ROOT / "lib" / "profiles", "_template.3mf")):
+        for p in folder.glob(f"*{ending}"):
+            if ending == "_pohja.3mf":
+                legacy("lib/profiilit/<x>_pohja.3mf (now lib/profiles/<x>_template.3mf)")
+            found[p.name[:-len(ending)]] = p
+    return found
+
+
+def build_profile(a, paths):
+    """work/<fname>.stl + template project -> sliced export/<fname>.3mf (see profile_3mf.py)."""
     sys.path.insert(0, str(ROOT / "tools"))
-    import profiili
-    pohjat = {p.name[:-len("_pohja.3mf")]: p for p in (ROOT / "lib" / "profiilit").glob("*_pohja.3mf")}
-    if a.profiili:
-        if a.profiili not in pohjat:
-            die(f"no template lib/profiilit/{a.profiili}_pohja.3mf (have: {list(pohjat)})")
-        pohja = pohjat[a.profiili]
+    import profile_3mf
+    templates = profile_templates()
+    if a.profile:
+        if a.profile not in templates:
+            die(f"no template lib/profiles/{a.profile}_template.3mf (have: {list(templates)})")
+        template = templates[a.profile]
     else:
-        sopivat = sorted((k for k in pohjat if a.nimi.startswith(k)), key=len)
-        if not sopivat:
-            die(f"no template matches '{a.nimi}'; give one: --profiili <{'|'.join(pohjat)}>")
-        pohja = pohjat[sopivat[-1]]
+        matching = sorted((k for k in templates if a.name.startswith(k)), key=len)
+        if not matching:
+            die(f"no template matches '{a.name}'; give one: --profile <{'|'.join(templates)}>")
+        template = templates[matching[-1]]
     stl = paths["work"] / f"{paths['fname']}.stl"
     if not stl.exists():
         die(f"no mesh for the profile: {stl} (multi-colour models are not supported yet)")
-    kohde = EXPORT / f"{paths['fname']}.3mf"
+    target = EXPORT / f"{paths['fname']}.3mf"
     try:
-        yhteenveto = profiili.tee_profiili(pohja, stl, paths["fname"], kohde,
-                                           paths["work"] / "profiili")
+        summary = profile_3mf.make_profile(template, stl, paths["fname"], target,
+                                           paths["work"] / "profile")
     except Exception as e:
         die(f"profile failed: {e}")
-    say(f"profile  {kohde}   ({pohja.name}: {yhteenveto})")
+    say(f"profile  {target}   ({template.name}: {summary})")
 
 
 # ---------- model lookup + top-level previews ----------
 
-def find_model(nimi):
-    """mallit/<kategoria>/<nimi>/ for a bare name (unique across categories), or kategoria/nimi."""
-    nimi = nimi.replace("\\", "/").strip("/")
-    if "/" in nimi:
-        d = MALLIT / nimi
-        if not d.is_dir():
-            die(f"Model folder not found: {d}")
-        return d
-    osumat = [d for d in MALLIT.glob(f"*/{nimi}") if d.is_dir()]
-    if not osumat:
-        kategoriat = ", ".join(sorted(k.name for k in MALLIT.iterdir() if k.is_dir()))
-        die(f"Model '{nimi}' not found in mallit/<kategoria>/ (categories: {kategoriat})")
-    if len(osumat) > 1:
-        die(f"Model name '{nimi}' is ambiguous: {[str(d.relative_to(ROOT)) for d in osumat]}")
-    return osumat[0]
+def find_model(name):
+    """models/<category>/<name>/ for a bare name (unique across categories), or category/name.
+    The old folder mallit/ is searched too."""
+    name = name.replace("\\", "/").strip("/")
+    bases = [b for b in (MODELS, LEGACY_MODELS) if b.is_dir()]
+    if not bases:
+        die(f"No models folder: {MODELS}")
+    if "/" in name:
+        for base in bases:
+            d = base / name
+            if d.is_dir():
+                if base == LEGACY_MODELS:
+                    legacy("the folder mallit/ (now models/)")
+                return d
+        die(f"Model folder not found: {MODELS / name}")
+    hits = [d for base in bases for d in base.glob(f"*/{name}") if d.is_dir()]
+    if not hits:
+        categories = ", ".join(sorted({k.name for base in bases for k in base.iterdir() if k.is_dir()}))
+        die(f"Model '{name}' not found in models/<category>/ (categories: {categories})")
+    if len(hits) > 1:
+        die(f"Model name '{name}' is ambiguous: {[str(d.relative_to(ROOT)) for d in hits]}")
+    if hits[0].parent.parent == LEGACY_MODELS:
+        legacy("the folder mallit/ (now models/)")
+    return hits[0]
 
 
-def tyhjenna_preview():
+def empty_preview():
     """Empty the top-level preview/ at the start of a run (keeps .gitkeep).
 
     The build writes the 3D model straight into it, the PNG copies follow at the end.
@@ -556,74 +641,87 @@ def tyhjenna_preview():
             f.unlink()
 
 
-def kopioi_previewt(nimi):
-    """Copy this run's PNGs into the top-level preview/ as <nimi>_<kuva>.png."""
+def copy_previews(name):
+    """Copy this run's PNGs into the top-level preview/ as <name>_<image>.png."""
     for png in RENDERED:
         if png.exists():
-            shutil.copyfile(png, PREVIEW / f"{nimi}_{png.name}")
+            shutil.copyfile(png, PREVIEW / f"{name}_{png.name}")
     if RENDERED:
-        say(f"preview/ {len(RENDERED)} kuvaa -> {PREVIEW}")
+        say(f"preview/ {len(RENDERED)} images -> {PREVIEW}")
 
 
 # ---------- main ----------
 
+OLD_FLAGS = {"--testi": "--test", "--osa": "--part", "--lahde": "--source", "--profiili": "--profile"}
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("nimi")
-    ap.add_argument("--testi", action="store_true")
-    ap.add_argument("--export", action="store_true")
-    ap.add_argument("--osa", default=None)
+    ap.add_argument("name")
+    ap.add_argument("--test", "--testi", dest="test", action="store_true",
+                    help="also a test STL <model>/work/<name>.stl")
+    ap.add_argument("--export", action="store_true", help="also the final file into export/")
+    ap.add_argument("--part", "--osa", dest="part", default=None, help="one part of a multi-part model")
     ap.add_argument("--dxf", action="store_true",
                     help="also a DXF section/drawing per part (see the module docstring)")
-    ap.add_argument("--lahde", choices=["py", "scad"], default=None,
+    ap.add_argument("--source", "--lahde", dest="source", choices=["py", "scad"], default=None,
                     help="force the source type when both .py and .scad exist (default: py)")
-    ap.add_argument("--profiili", nargs="?", const="", default=None, metavar="POHJA",
-                    help="also a Bambu Studio print profile export/<nimi>.3mf from template "
-                         "lib/profiilit/<POHJA>_pohja.3mf (default: longest prefix of <nimi>)")
+    ap.add_argument("--profile", "--profiili", dest="profile", nargs="?", const="", default=None,
+                    metavar="TEMPLATE",
+                    help="also a Bambu Studio print profile export/<name>.3mf from the template "
+                         "lib/profiles/<TEMPLATE>_template.3mf (default: longest prefix of <name>)")
+    for flag, new in OLD_FLAGS.items():
+        if flag in sys.argv[1:]:
+            legacy(f"the flag {flag} (now {new})")
     a = ap.parse_args()
-    if a.profiili is not None:
-        a.testi = True                    # the profile is built from the work/ STL
-
+    if a.profile is not None:
+        a.test = True                     # the profile is built from the work/ STL
 
     global EXPORT
-    model_dir = find_model(a.nimi)
-    a.nimi = model_dir.name
+    model_dir = find_model(a.name)
+    a.name = model_dir.name
     EXPORT = ROOT / "export" / model_dir.parent.name
-    py, scad = model_dir / f"{a.nimi}.py", model_dir / f"{a.nimi}.scad"
+    py, scad = model_dir / f"{a.name}.py", model_dir / f"{a.name}.scad"
     if not py.exists() and not scad.exists():
         die(f"Model not found: {py} / {scad}")
 
-    suffix = f"_{a.osa}" if a.osa else ""
+    suffix = f"_{a.part}" if a.part else ""
     paths = {"preview": model_dir / "preview", "work": model_dir / "work",
-             "suffix": suffix, "fname": f"{a.nimi}{suffix}"}
+             "suffix": suffix, "fname": f"{a.name}{suffix}"}
     paths["preview"].mkdir(parents=True, exist_ok=True)
-    tyhjenna_preview()
+    empty_preview()
 
-    use_py = py.exists() if a.lahde is None else a.lahde == "py"
+    use_py = py.exists() if a.source is None else a.source == "py"
     if use_py and not py.exists():
         die(f"no .py source: {py}")
     if not use_py and not scad.exists():
         die(f"no .scad source: {scad}")
     if a.dxf and not use_py:
-        a.testi = True                    # .scad DXF is a section of the test STL
+        a.test = True                     # .scad DXF is a section of the test STL
     # Both sources present: each does what it is good at. OpenSCAD meshes a procedural
     # surface in seconds, while tessellating the same shape as a NURBS solid takes tens of
     # minutes and yields a 200 MB STL; CadQuery in turn is the only one that writes STEP.
     # The .py is therefore evaluated on --export only, and only for the STEP.
-    molemmat = a.lahde is None and py.exists() and scad.exists()
-    if molemmat:
-        build_scad(a.nimi, scad, a, paths, stl_export=False)
+    both = a.source is None and py.exists() and scad.exists()
+    if both:
+        build_scad(a.name, scad, a, paths, stl_export=False)
         if a.export or a.dxf:              # .py: STEP (--export) and exact DXF (--dxf)
-            build_cq(a.nimi, py, a, paths, vain_step=True)
+            build_cq(a.name, py, a, paths, step_only=True)
     elif use_py:
-        build_cq(a.nimi, py, a, paths)
+        build_cq(a.name, py, a, paths)
     else:
-        build_scad(a.nimi, scad, a, paths)
+        build_scad(a.name, scad, a, paths)
 
-    if a.profiili is not None:
-        build_profiili(a, paths)
+    if a.profile is not None:
+        build_profile(a, paths)
 
-    kopioi_previewt(a.nimi)
+    copy_previews(a.name)
+    if LEGACY_USED:
+        only_flags = all(w.startswith("the flag ") for w in LEGACY_USED)
+        say("NOTE: old Finnish names in use: " + "; ".join(LEGACY_USED) + ". They still work. "
+            + ("Use the new flag names." if only_flags else
+               "Migrate the workspace with: python tools/migrate.py --apply --verify "
+               "(see AGENTS.md, 'Migrating from the Finnish interface')."))
     say("done")
     # OCP/VTK teardown can crash the interpreter on Windows after all files are
     # written; leave hard so callers always see a clean exit code.

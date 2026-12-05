@@ -19,4 +19,4 @@ echo "== check"
 openscad --version
 "$ROOT/.venv/bin/python" -c "import cadquery as cq, os; print('cadquery', cq.__version__, flush=True); os._exit(0)"
 chmod +x "$ROOT/tools/build.sh" "$ROOT/tools/setup.sh"
-echo "ok – try:  tools/build.sh kiinnityslevy --dxf"
+echo "ok – try:  tools/build.sh mounting_plate --dxf"

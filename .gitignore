@@ -1,12 +1,15 @@
-# export/<kategoria>/ sisältää vain lopulliset mallitiedostot, jotka generoidaan lähteistä.
-# Ei versioida, ei mitään muuta sinne.
+# export/<category>/ holds only the final model files, generated from the sources.
+# Not versioned, nothing else goes there.
 export/
 
-# preview/ on viimeisimmän buildin kuvien kopiot (build.py tyhjentää joka ajolla)
+# preview/ holds copies of the latest build's images (build.py empties it on every run)
 preview/*
 !preview/.gitkeep
 
-# Testiexportit iteroinnin aikana
+# Test exports during iteration
+models/*/*/work/
+models/*/*/preview/_import*.scad
+# same under the old folder name (before tools/migrate.py)
 mallit/*/*/work/
 mallit/*/*/preview/_import*.scad
 
@@ -14,15 +17,15 @@ mallit/*/*/preview/_import*.scad
 .venv/
 __pycache__/
 
-# Inbox on pudotuskansio, kuvat siirretään mallin ref/-kansioon
+# inbox/ is a drop folder; images are moved to the model's ref/ folder
 inbox/*
 !inbox/.gitkeep
 
-# Roskat
+# Junk
 *.scad.bak
 *~
 Thumbs.db
 desktop.ini
 
-# Bambu Studio CLI:n sivutuote
+# By-product of the Bambu Studio CLI
 /result.json

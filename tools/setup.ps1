@@ -25,4 +25,4 @@ if ($p -notlike '*OpenSCAD*') {
 Write-Host "== check"
 & 'C:\Program Files\OpenSCAD\openscad.exe' --version
 & $venvPy -c "import cadquery as cq, os; print('cadquery', cq.__version__, flush=True); os._exit(0)"
-Write-Host "ok - try:  tools\build.ps1 kiinnityslevy -Dxf"
+Write-Host "ok - try:  tools\build.ps1 mounting_plate -Dxf"

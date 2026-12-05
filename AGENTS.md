@@ -1,341 +1,390 @@
-# scad-työtila: prompt → CAD → STEP
+# scad workspace: prompt → CAD → STEP
 
-Tämä on 3D-mallinnustyötila koodaavalle agentille (Claude Code ym.). Käyttäjä kuvailee
-kappaleen (ja mahdollisesti pudottaa kuvia `inbox/`-kansioon), sinä teet valmiin
-parametrisen mallin, tarkistat sen renderöidyistä kuvista ja exportaat lopuksi STEPin
-(STL vain pelkistä .scad-malleista). Vastaa käyttäjän kielellä.
+This is a 3D modelling workspace for a coding agent (Claude Code etc.). The user describes a
+part (and may drop images into `inbox/`); you write a finished parametric model, check it
+from rendered images and finally export a STEP (STL only for pure .scad models). Answer in
+the user's language.
 
-**Oletuslähde on CadQuery (`.py`)**, koska vain se osaa STEPin – ks. "STEP-mallit".
-OpenSCAD (`.scad`) on vaihtoehto silloin kun käyttäjä haluaa mallin OpenSCAD-ikkunaan tai
-geometria on selvästi helpompi kirjoittaa SCADilla; silloin STEP jää saamatta.
+**The default source is CadQuery (`.py`)**, because only it can produce STEP – see
+"STEP models". OpenSCAD (`.scad`) is an alternative when the user wants the model in the
+OpenSCAD window or the geometry is clearly easier to write in SCAD; then there is no STEP.
 
-Työtilakohtaiset lisäohjeet (kategoriat, remotet, esimerkkimallit) ovat `CLAUDE.md`:ssä,
-jos sellainen on. Esimerkkimalli: `mallit/esimerkit/kiinnityslevy`.
+Workspace-specific instructions (categories, remotes, example models, language of comments)
+are in `CLAUDE.md`, if there is one; it overrides this file. Example model:
+`models/examples/mounting_plate`.
 
-## Kansiosäännöt
+## Folder rules
 
-- **Mallit ryhmitellään kategorioihin:** `mallit/<kategoria>/<nimi>/`. Uusi malli menee
-  sopivimpaan olemassa olevaan kategoriaan (`ls mallit`). Uusi kategoria perustetaan vain,
-  jos mikään ei sovi. Nimi pienillä kirjaimilla ilman ääkkösiä, monikkona tai
-  `_osat`-päätteellä (`pyoran_osat`). Kerro vastauksessa, mihin kategoriaan malli meni.
-- Mallin nimi on yksilöllinen kaikkien kategorioiden yli. Build ottaa pelkän nimen
-  (`build.ps1 kiinnityslevy`) ja etsii sen kategoriakansioista. Mallin siirto toiseen
-  kategoriaan on pelkkä kansion siirto, koska koodissa kategoria näkyy vain
-  kirjastopolussa (`../../../lib/`, `parents[3]`).
-- **Export ryhmitellään samoin:** `export/<kategoria>/<nimi>.step`. build.py päättelee
-  kategorian mallin kansiosta, joten sitä ei anneta erikseen.
-- **Moniosainen malli saa exportissa oman projektikansion:** `export/<kategoria>/<nimi>/`
-  ja siinä `<nimi>_<osa>.step` jokaisesta osasta, jotta saman projektin tiedostot pysyvät
-  yhdessä. Moniosainen = `osat`-dictissä useampi osa tai .scad-malli, jonka osat ajetaan
-  `--osa`-lipulla; build.py valitsee kansion itse. Yksiosaisen mallin yksi tiedosto jää
-  suoraan kategoriakansioon. Käsin tehdyt saman projektin tiedostot (esim. maalattu 3MF)
-  menevät samaan projektikansioon.
-- **`preview/` (työtilan juuressa) on käyttäjän esikatselukansio.** build.py tyhjentää sen
-  jokaisella ajolla ja kopioi sinne juuri renderöidyt kuvat nimellä `<nimi>_<näkymä>.png`.
-  **Sinne tulee aina myös itse 3D-malli**, jotta käyttäjä voi katsoa sen slicerissä
-  kolmiulotteisena jo iteroinnin aikana: CadQuery-mallista `<nimi>.step` (monivärimallista
-  yksi assembly, moniosaisesta `<nimi>_<osa>.step`), verkkomallista `<nimi>.stl` ja
-  pelkästä .scad-mallista `<nimi>.stl` `-Testi`-ajolla (CGAL-meshaus on hidas, joten
-  pelkkä kuva-ajo ei sitä tee). Kerro vastauksessa, että malli on `preview/`-kansiossa.
-  Pelkkää geometriaa sisältävää 3MF:ää ei tehdä tännekään (ks. alla).
-  Käyttäjä löytää viimeisimmät kuvat siis aina samasta paikasta. Gitissä kansio on tyhjä
-  (vain `.gitkeep`). Itse renderöidyt lisänäkymät (leikkaus, alta) kopioidaan sinne myös
-  samalla nimeämisellä. Versioitu lähde on edelleen mallin oma `preview/`-kansio.
-- **STEP on ensisijainen exportmuoto.** Slicerit (Bambu Studio, Orca, Prusa) avaavat
-  STEPin suoraan, ja se on tarkka geometria eikä verkko. Kun mallista syntyy STEP
-  (CadQuery-malli), exporttiin **ei tehdä STL:ää eikä 3MF:ää** sen viereen: sama geometria
-  häviöllisessä muodossa vain sotkee kansiota. STL exportataan vain malleista, joista
-  STEPiä ei saa (pelkkä .scad).
-- `export/` sisältää **vain lopulliset** tiedostot, ei mitään muuta – kategoriakansiot
-  ja niissä `<nimi>.step` (moniosaisella mallilla projektikansio `<nimi>/`), tai
-  `<nimi>.stl` jos mallilla on vain .scad-lähde, sekä
-  pyydettäessä `<nimi>.dxf` (ks. "DXF-piirrokset"). Poikkeus: saman mallin variaatiosarja
-  (esim. kyltit eri nimillä) menee kategorian alle omaan kansioonsa
-  `export/<kategoria>/<sarja_kansio>/` – mallin `sarja = {"tiedosto": varit | funktio}`.
-  Sinne kirjoitetaan vasta kun käyttäjä sanoo mallin olevan valmis/hyväksyy sen.
-  Iteroinnin aikaiset testi-STL:t menevät `mallit/<kategoria>/<nimi>/work/`-kansioon (`-Testi`).
-- Pelkkää geometriaa sisältävää 3MF:ää ei tuoteta: Bambu Studio valittaa siitä puuttuvasta
-  configista ("invalid config, load geometry data only"), eikä se sisällä muuta kuin saman
-  geometrian kuin STL.
-- **Poikkeus: print profile** `export/<kategoria>/<nimi>.3mf` (`-Profiili`) on sallittu
-  STEPin tai STL:n rinnalla. Se on Bambu Studion slicattu projekti, jossa on asetukset ja
-  G-code, ja se on MakerWorldin print profile. Ks. "Print profilet".
-- Export ei koskaan korvaa projektia: lähdekoodi, ref-kuvat ja preview-kuvat pysyvät
-  `mallit/<kategoria>/<nimi>/`-kansiossa ja gitissä myös exportin jälkeen.
-- `inbox/` on pudotuskansio – pidä tyhjänä siirtämällä kuvat mallin `ref/`-kansioon.
-- Älä poista käyttäjän kuvia mistään muualta (esim. Downloads) – vain inboxista siirretään.
-- Kaikki iterointi, kuvat ja lähdekoodi elävät `mallit/<kategoria>/<nimi>/`-kansiossa.
+- **Models are grouped into categories:** `models/<category>/<name>/`. A new model goes
+  into the most suitable existing category (`ls models`). A new category is created only
+  if nothing fits. Category names in lowercase ASCII, plural or with an `_parts` suffix
+  (`bike_parts`). Say in the answer which category the model went to.
+- The model name is unique across all categories. The build takes only the name
+  (`build.ps1 mounting_plate`) and looks for it in the category folders. Moving a model to
+  another category is just a folder move, because in the code the category shows only in
+  the library path (`../../../lib/`, `parents[3]`).
+- Model and category names may be in any language (lowercase ASCII, no accents). The tools
+  never rename them: they are the user's names and also appear in export file names.
+- **Exports are grouped the same way:** `export/<category>/<name>.step`. build.py infers
+  the category from the model's folder, so it is not given separately.
+- **A multi-part model gets its own project folder in export:** `export/<category>/<name>/`
+  with `<name>_<part>.step` for every part, so the files of one project stay together.
+  Multi-part = more than one part in the `parts` dict, or a .scad model whose parts are run
+  with `--part`; build.py chooses the folder itself. The single file of a single-part
+  model stays directly in the category folder. Hand-made files of the same project (e.g. a
+  painted 3MF) go into the same project folder.
+- **`preview/` (in the workspace root) is the user's preview folder.** build.py empties it
+  on every run and copies the freshly rendered images there as `<name>_<view>.png`.
+  **The 3D model itself always goes there too**, so the user can look at it in a slicer in
+  3D already while iterating: from a CadQuery model `<name>.step` (from a colour model one
+  assembly, from a multi-part model `<name>_<part>.step`), from a mesh model `<name>.stl`
+  and from a pure .scad model `<name>.stl` with a `-Test` run (CGAL meshing is slow, so a
+  plain image run does not do it). Tell the user in the answer that the model is in
+  `preview/`. A geometry-only 3MF is not made here either (see below).
+  So the user always finds the latest images in the same place. In git the folder is empty
+  (only `.gitkeep`). Extra views you render yourself (section, from below) are copied there
+  too with the same naming. The versioned source is still the model's own `preview/`
+  folder.
+- **STEP is the primary export format.** Slicers (Bambu Studio, Orca, Prusa) open STEP
+  directly, and it is exact geometry, not a mesh. When a model produces a STEP (CadQuery
+  model), **no STL or 3MF is written** next to it in export: the same geometry in a lossy
+  format only clutters the folder. STL is exported only from models that cannot produce
+  STEP (pure .scad).
+- `export/` contains **only final** files, nothing else – category folders with
+  `<name>.step` (a multi-part model: project folder `<name>/`), or `<name>.stl` if the model
+  has only a .scad source, and on request `<name>.dxf` (see "DXF drawings"). Exception: a
+  variation series of one model (e.g. signs with different names) goes into its own folder
+  under the category, `export/<category>/<series_folder>/` – the model's
+  `series = {"file": colors | function}`. It is written only when the user says the model
+  is finished/approves it. Test STLs during iteration go to
+  `models/<category>/<name>/work/` (`-Test`).
+- A geometry-only 3MF is not produced: Bambu Studio complains about the missing config
+  ("invalid config, load geometry data only"), and it contains nothing but the same
+  geometry as an STL.
+- **Exception: print profile** `export/<category>/<name>.3mf` (`-Profile`) is allowed next
+  to the STEP or STL. It is a sliced Bambu Studio project with settings and G-code, i.e. a
+  MakerWorld print profile. See "Print profiles".
+- Export never replaces the project: source code, ref images and preview images stay in
+  `models/<category>/<name>/` and in git also after export.
+- `inbox/` is a drop folder – keep it empty by moving the images to the model's `ref/`
+  folder.
+- Never delete the user's images anywhere else (e.g. Downloads) – only inbox is moved from.
+- All iteration, images and source code live in `models/<category>/<name>/`.
 
-## Työnkulku uudelle mallille
+## Workflow for a new model
 
-1. **Katso `inbox/`** – jos siellä on kuvia, lue ne. Poimi mitat kuvasta: jos kuvassa on
-   yksi tunnettu mitta, skaalaa muut siitä pikselisuhteella ja kerro mitä laskit.
-2. **Kysy vain jos se muuttaa mallia olennaisesti** (päämitat puuttuvat, käyttötarkoitus
-   epäselvä, useampi tulkinta kuvasta). Muuten tee oletukset, tee ensimmäinen versio ja
-   listaa oletukset vastauksessa. Käyttäjä iteroi mieluummin kuvan kanssa kuin vastaa
-   kysymyslistaan.
-3. **Valitse kategoria ja luo `mallit/<kategoria>/<nimi>/<nimi>.py`** (CadQuery; `.scad`
-   vain erikseen sovittaessa) – nimi lyhyt, pienillä kirjaimilla, alaviivoilla
-   (`maf_adapteri`, `hyllykiinnike`). Siirrä (`mv`, älä kopioi) inboxin kuvat kansioon
-   `mallit/<kategoria>/<nimi>/ref/` kuvaavilla nimillä (`mittakuva.png`, `tuotekuva.png`).
-   Commitoi siirto heti omana committinaan ennen mallin muutoksia (`Ref <nimi>: ...`, ks.
-   "Versionhallinta"). Sama koskee inboxia myöhemmissä iteraatioissa.
-4. **Aja build** (ks. "Alustat" – sama komento molemmilla käyttöjärjestelmillä):
-   Windows `powershell -NoProfile -ExecutionPolicy Bypass -File tools/build.ps1 <nimi>`,
-   Linux `tools/build.sh <nimi>`. Liput: `-Testi`/`--testi`, `-Export`/`--export`,
-   `-Dxf`/`--dxf`, `-Profiili`/`--profiili`, `-Osa x`/`--osa x`, `-Lahde scad`/`--lahde scad`.
-5. **Katso kuvat** `mallit/<kategoria>/<nimi>/preview/{iso,front,side,top}.png` ja vertaa
-   referenssiin/ohjeeseen. Samat kuvat ovat build-ajon jälkeen juuren `preview/`-kansiossa
-   käyttäjää varten. Korjaa, aja uudelleen. Älä koskaan näytä mallia käyttäjälle katsomatta
-   ensin itse esikatselua – ensimmäinen versio on lähes aina jossain peilissä tai väärässä
-   kulmassa.
-6. **Kun kuvat ovat oikein**, aja `-Testi` ja tarkista että tuloste sanoo `Simple: yes`
-   (manifold) tai `Valid: yes`. Jos ei, korjaa geometria (yleensä puuttuva `eps`-ylitys
-   tai kosketuspinnat).
-7. **Commitoi** `git add -A && git commit -m "V<n> <nimi>: <mitä tehtiin>"`. Jokainen
-   käyttäjälle näytetty iteraatio on oma commit ja oma versionumero, jotta versioihin voi
-   palata. Välicommitit jäävät
-   paikalliseksi; remoteen pusketaan milestonet (kohta 9 ja alla "Versionhallinta").
-8. **Vastaus käyttäjälle**: mitä tehtiin, kategoria, tiedostopolut, oletukset ja mitä
-   kannattaa tarkistaa. Esikatselut käyttäjä löytää `preview/`-kansiosta. Lyhyesti – kuvat
-   kertovat enemmän. Mainitse että sanomalla "valmis" malli exportataan.
-9. **Kun käyttäjä hyväksyy** ("valmis", "hyvä, exporttaa", "tää on lopullinen"): aja
-   `-Export`, varmista `Simple: yes` / `Valid: yes`, commitoi viestillä
-   `V<n> <nimi>: lopullinen, exportattu`, tagaa se (`git tag -a <nimi>-v<n> -m "..."`),
-   pushaa tagin kanssa (`git push origin main <nimi>-v<n>`) ja kerro polku
-   `export/<kategoria>/<nimi>.step` (moniosaisesta `export/<kategoria>/<nimi>/`, pelkästä
-   .scad-mallista `.stl`).
+1. **Look at `inbox/`** – if there are images, read them. Take dimensions from the image:
+   if it has one known dimension, scale the others from it by pixel ratio and say what you
+   calculated.
+2. **Ask only if it changes the model substantially** (main dimensions missing, purpose
+   unclear, several readings of the image). Otherwise make assumptions, make the first
+   version and list the assumptions in the answer. The user would rather iterate with an
+   image than answer a list of questions.
+3. **Choose the category and create `models/<category>/<name>/<name>.py`** (CadQuery;
+   `.scad` only when agreed) – a short name in lowercase with underscores
+   (`maf_adapter`, `shelf_bracket`). Move (`mv`, do not copy) the inbox images to
+   `models/<category>/<name>/ref/` with descriptive names (`drawing.png`, `product.png`).
+   Commit the move right away as its own commit before any model changes (`Ref <name>: ...`,
+   see "Version control"). The same applies to inbox in later iterations.
+4. **Run the build** (see "Platforms" – the same command on both operating systems):
+   Windows `powershell -NoProfile -ExecutionPolicy Bypass -File tools/build.ps1 <name>`,
+   Linux `tools/build.sh <name>`. Flags: `-Test`/`--test`, `-Export`/`--export`,
+   `-Dxf`/`--dxf`, `-Profile`/`--profile`, `-Part x`/`--part x`, `-Source scad`/`--source scad`.
+5. **Look at the images** `models/<category>/<name>/preview/{iso,front,side,top}.png` and
+   compare with the reference/instructions. After the build the same images are in the root
+   `preview/` folder for the user. Fix, run again. Never show a model to the user without
+   first looking at the preview yourself – the first version is almost always mirrored or
+   at a wrong angle somewhere.
+6. **When the images are right**, run `-Test` and check that the output says `Simple: yes`
+   (manifold) or `Valid: yes`. If not, fix the geometry (usually a missing `eps` overlap or
+   touching faces).
+7. **Commit** `git add -A && git commit -m "V<n> <name>: <what was done>"`. Every iteration
+   shown to the user is its own commit and its own version number, so versions can be
+   returned to. Intermediate commits stay local; milestones are pushed to the remote
+   (step 9 and "Version control" below).
+8. **Answer the user**: what was done, category, file paths, assumptions and what is worth
+   checking. The user finds the previews in `preview/`. Keep it short – the images say
+   more. Mention that saying "done" exports the model.
+9. **When the user approves** ("done", "good, export", "this is final"): run `-Export`,
+   check `Simple: yes` / `Valid: yes`, commit with the message
+   `V<n> <name>: final, exported`, tag it (`git tag -a <name>-v<n> -m "..."`), push with the
+   tag (`git push origin main <name>-v<n>`) and give the path
+   `export/<category>/<name>.step` (multi-part: `export/<category>/<name>/`, pure .scad
+   model: `.stl`).
 
-## Versionhallinta
+## Version control
 
-- **Aina kun on milestone tai valmis projekti, se pusketaan omana committinaan.**
-  Milestone = lopullinen export, käyttäjän hyväksymä versio, uusi malli ensimmäisen toimivan
-  version jälkeen, tai työtilan työkalu-/sääntömuutos.
-- **Mallin commit-viesti alkaa versionumerolla:** `V<n> <nimi>: <mitä tehtiin>`, esim.
-  `V6 kotelo: lisätty kantokahva ja fillet reunoihin` tai `V7 kotelo: lopullinen,
-  exportattu`. `n` on mallin oma juokseva versio: se kasvaa jokaisella käyttäjälle
-  näytetyllä iteraatiolla, ja vastauksessa käyttäjälle käytetään samaa numeroa. Edellinen
-  numero löytyy `git log --oneline -- mallit/<kategoria>/<nimi>`.
-- **Lähdetiedostot ovat oma committinsa:** inboxista siirretyt kuvat, piirrokset ja ladatut
-  STEP/STL:t commitoidaan ennen mallin muutosta viestillä `Ref <nimi>: <tiedostot ja mitä ne
-  ovat>`, ilman mallin muutoksia samassa commitissa. Silloin version voi vaihtaa tai
-  perua ilman että lähdetiedostot katoavat, ja historiasta näkee, mistä commitista mikin
-  tuli. Vanhan version lähde palautetaan näin:
-  `git checkout <commit> -- mallit/<kategoria>/<nimi>/<nimi>.py` (ref/ säilyy ennallaan).
-- Työtilan työkalu- ja sääntömuutokset ilman versionumeroa: `työtila: STEP-tuki`.
-- **Jokainen exportattu versio tagataan** `<nimi>-v<n>` (annotoitu tagi). `export/` ei ole
-  gitissä, koska sen tiedostot syntyvät lähteestä uudelleen ja paisuttaisivat historiaa.
-  Tagista näkee, mistä versiosta tulosteet ovat, ja sen tiedostot saa takaisin:
-  `git worktree add ../vanha <nimi>-v<n>` ja siellä `-Export`. Tiedosto, jota ei synny
-  lähteestä (käyttäjän oma STEP, käsin maalattu 3MF), tallennetaan myös mallin `ref/`-kansioon.
-- **Tulostusohje** `mallit/<kategoria>/<nimi>/<nimi>.md` (gitissä) vain, kun tieto ei ole
-  ilmeistä ja se on tärkeää säilyttää (esim. kappalemäärä, poikkeava materiaali tai
-  asento). Muuten ei mitään.
-- Pienet välikorjaukset saavat kertyä paikallisiin committeihin; ne lähtevät mukana
-  seuraavan milestonen pushissa. Älä squashaa tai rebasea – historia pysyy sellaisenaan.
-- Push tehdään aina ilman `--force`. Jos push hylätään, `git pull --rebase` ensin ja kerro
-  käyttäjälle, jos tuli konflikti.
-- `export/` ja `.venv/` eivät mene gittiin (.gitignore); lopulliset mallit syntyvät
-  lähteistä uudelleen `-Export`-ajolla.
+- **Every milestone or finished project is pushed as its own commit.** Milestone = final
+  export, a version approved by the user, a new model after its first working version, or
+  a change to the workspace tools/rules.
+- **A model's commit message starts with the version number:** `V<n> <name>: <what was
+  done>`, e.g. `V6 enclosure: added carrying handle and edge fillets` or `V7 enclosure:
+  final, exported`. `n` is the model's own running version: it grows with every iteration
+  shown to the user, and the answer to the user uses the same number. The previous number
+  is found with `git log --oneline -- models/<category>/<name>`.
+- **Source files are their own commit:** images moved from inbox, drawings and downloaded
+  STEP/STL files are committed before the model change with the message
+  `Ref <name>: <files and what they are>`, without model changes in the same commit. Then a
+  version can be switched or reverted without losing the source files, and the history
+  shows which commit brought what. The source of an old version is restored like this:
+  `git checkout <commit> -- models/<category>/<name>/<name>.py` (ref/ stays as it is).
+- Workspace tool and rule changes without a version number: `workspace: STEP support`
+  (CLAUDE.md may define another prefix).
+- **Every exported version is tagged** `<name>-v<n>` (annotated tag). `export/` is not in
+  git, because its files are regenerated from the source and would bloat the history. The
+  tag shows which version the prints are from, and its files can be regenerated:
+  `git worktree add ../old <name>-v<n>` and `-Export` there. A file that is not generated
+  from the source (the user's own STEP, a hand-painted 3MF) is also saved in the model's
+  `ref/` folder.
+- **Print notes** `models/<category>/<name>/<name>.md` (in git) only when the information
+  is not obvious and is important to keep (e.g. quantity, unusual material or orientation).
+  Otherwise nothing.
+- Small intermediate fixes may accumulate in local commits; they go out with the next
+  milestone push. Do not squash or rebase – the history stays as it is.
+- Always push without `--force`. If the push is rejected, `git pull --rebase` first and
+  tell the user if there was a conflict.
+- `export/` and `.venv/` are not in git (.gitignore); final models are regenerated from the
+  sources with an `-Export` run.
 
-## Koodikonventiot
+## Code conventions
 
-- Mitat millimetreinä. Kaikki mitat muuttujina tiedoston alussa, jokaisella rivillä lyhyt
-  selitys. Ryhmät erotetaan tyhjällä rivillä, eikä `# ---------- Otsikko ----------`
-  -bannereita tarvita.
-- Kommentit suomeksi. Muuttujanimet suomeksi ilman ääkkösiä (`seinama`, `sade`).
-- Tiedoston alkuun kommentti: mikä kappale, mistä mitat, tulostusasento, tarvitseeko tukia.
-- `include <../../../lib/yleiset.scad>` – käytä kirjaston moduuleja (`putki`, `letkuhelma`,
-  `ruuvireika`, `mutteriupotus`, `pyoristetty_kuutio`, `pyoristetty_levy`,
-  `viistetty_sylinteri`, `ympyralle`) äläkä kirjoita niitä uudestaan. Kirjasto määrittelee
-  `eps`-muuttujan; älä määrittele sitä mallissa. Kun jokin apumoduuli toistuu toisessa
-  mallissa, siirrä se kirjastoon.
-- `$fn = 128` päägeometrialle, pienille rei'ille `$fn = 32`. Renderöintiaika 2021.01:ssä
-  kasvaa nopeasti, älä nosta turhaan.
-- Boolean-leikkauksissa aina `eps`-ylitys, ettei jää nollapaksuisia pintoja.
-- Kappale origossa niin, että tulostusalusta on z=0 ja malli kasvaa +z.
-- Kun malli koostuu useasta tulostettavasta osasta, tee jokaisesta oma moduuli ja
-  `osa = "kaikki";` -muuttuja alkuun, jolla valitaan mikä exportataan. Kokoonpano
-  näytetään kun `osa == "kaikki"`; export ajetaan osa kerrallaan `--osa kansi`
-  (build.py antaa `-Dosa="kansi"`), tiedostonimeksi tulee `<nimi>_kansi.*`.
+- Dimensions in millimetres. All dimensions as variables at the top of the file, each line
+  with a short explanation. Groups are separated by a blank line; no
+  `# ---------- Heading ----------` banners.
+- Comments and variable names in English (ASCII), unless the workspace's `CLAUDE.md` says
+  otherwise. Follow the language an existing model already uses.
+- A comment at the top of the file: what part, where the dimensions come from, print
+  orientation, whether it needs supports.
+- `include <../../../lib/common.scad>` – use the library modules (`tube`, `hose_barb`,
+  `screw_hole`, `nut_pocket`, `rounded_cube`, `rounded_plate`, `chamfered_cylinder`,
+  `on_circle`, `mirror_copy`) instead of writing them again. The library defines the `eps`
+  variable; do not define it in the model. When a helper module repeats in another model,
+  move it to the library.
+- `$fn = 128` for the main geometry, `$fn = 32` for small holes. Render time in 2021.01
+  grows fast, do not raise it needlessly.
+- Boolean cuts always with an `eps` overlap, so no zero-thickness faces are left.
+- The part at the origin so that the print bed is z=0 and the model grows towards +z.
+- When a model consists of several printable parts, make each its own module and a
+  `part = "all";` variable at the top that selects what is exported. The assembly is shown
+  when `part == "all"`; the export runs one part at a time with `--part lid` (build.py
+  passes `-Dpart="lid"`), the file name becomes `<name>_lid.*`.
 
-## STEP-mallit (CadQuery)
+### Reserved model variable names
 
-OpenSCAD ei osaa STEPiä. Kun käyttäjä tarvitsee STEPin (koneistus, Fusion/SolidWorks,
-"tee tästä step"), malli kirjoitetaan **CadQuerylla**: `mallit/<kategoria>/<nimi>/<nimi>.py`.
-`tools/build.py` tunnistaa `.py`-tiedoston ja käyttää venvin CadQuerya (`.venv/`,
-Python 3 + cadquery 2.8). Samat komennot, samat kansiot; `-Export` tuottaa
-`export/<kategoria>/<nimi>.step` (ei STL:ää, ks. Kansiosäännöt). Esikatselut renderöidään
-OpenSCADilla väli-STL:stä, joten kuvien katsominen toimii samalla tavalla.
+build.py reads these names from a model, so do not use them for anything else in a model:
+`result`, `parts`, `colors`, `assembly`, `series`, `series_folder`, `mesh`, `dxf`, `dxf_z`
+(and `part` in a .scad model).
 
-**Jos mallilla on sekä .scad että .py, ne jakavat työn:** .scad tekee esikatselut ja
-`-Testi`-STL:n, .py ajetaan vain `-Export`issa (STEP) ja `-Dxf`:ssä (tarkka DXF).
-Syy: OpenSCAD meshaa proseduraalisen pinnan sekunneissa, kun taas saman NURBS-kappaleen
-tessellointi OCC:llä kestää 20–40 min ja tuottaa 200–300 MB STL:n. `--lahde py|scad`
-pakottaa toisen lähteen tekemään kaiken.
+## STEP models (CadQuery)
 
-- Malli määrittelee `result = <Workplane>` tai moniosaisena `osat = {"kansi": ..., "pohja": ...}`.
-  Moniosaiseen malliin voi lisätä `kokoonpano = {"nimi": (wp, "#rrggbb[aa]"), ...}`: silloin
-  `{iso,front,side,top}.png` näyttävät kokoonpanon ja osat saavat omat `_<osa>`-kuvansa
-  tulostusasennossa. Alfa (`aa`) toimii OpenSCADin PNG:ssä, joten käyttöyhteyden (esim.
-  läppärin) voi näyttää haamuna. Kokoonpanoa ei exportata.
-  Moniosaisen mallin osa voi olla itsekin monivärinen: `osat = {"kansi": {"pohja": (wp, "#hex"),
-  "teksti": (wp, "#hex")}, ...}` tuottaa osasta oman assemblyn `<nimi>_kansi.step` (body per
-  väri, samat säännöt kuin `varit`-mallissa alla).
-- **Monivärinen (AMS) kappale:** `varit = {"runko": (wp, "#2e7d32"), "teksti": (wp, "#f5f5f5")}`.
-  Export tekee yhden `export/<kategoria>/<nimi>.step`-assemblyn (body per väri, nimetty ja
-  värjätty); slicer avaa sen yhtenä kappaleena, jossa osa per väri. Esikatselu näyttää värit.
-  Bodyt eivät saa mennä päällekkäin (leikkaa toinen toisesta), ja kunkin värin pitää olla
-  **yksi solidi**, muuten slicer näyttää jokaisen kirjaimen omana osanaan. Kirjaimet
-  yhdistetään piilolevyllä. Fontti: `lib/fontit.py`.
-  Poikkeus: kun käyttäjä haluaa valita värit slicerissä itse osa kerrallaan, jokainen
-  kirjain ja koriste on oma nimetty body (`varit`-avain per osa). Tasainen yksivärinen
-  pohja on alin body. Pohjaväri nousee jokaisen kuvion alle 0,2 mm jalustaksi, ja värilliset
-  osat alkavat vasta sen päältä, ettei värillisen kerroksen suutin raavi rantuja taustaan.
-- **`offset2D`-käyrät rikkovat STEPin**: kappale on muistissa `isValid()`, mutta
-  takaisin luettuna pelkkiä avoimia pintoja. Muunna offsetista tehty pinta NURBSiksi
-  (`BRepBuilderAPI_NurbsConvert`) ennen extrudea. build.py lukee jokaisen exportatun STEPin
-  takaisin ja pysähtyy, jos solideja puuttuu tai kuoria jää auki.
-- Sama parametrikonventio kuin .scad:ssa: mitat muuttujina alussa, kommentit suomeksi.
-- 2D-hull: `cq.Sketch().arc(c, r, 0, 360)...hull()`. Pyöristykset `.edges(sel).fillet(r)`,
-  viisteet `.chamfer(d)` – käytä näitä, ne ovat CadQueryn vahvuus SCADiin nähden.
-- Jos kappale on jo .scad:na ja STEP tulee tarpeeseen, portataan .py:ksi samaan kansioon.
-  Pidä .scad: se jää verkon tekijäksi (ks. yllä) ja OpenSCAD-ikkunaan.
-- **Oletus uusille malleille on .py**, jotta STEP syntyy aina ilman erillistä porttausta.
-- Proseduraaliset pinnat (ruukut yms.): `lib/ruukku.py` tarjoaa kolme tapaa – `pyorahdyskappale`
-  (pyörähdyssymmetrinen siluetti -> pieni, tarkka STEP), `pyorahdyspinta_nurbs` (r(t,z)
-  sovitetaan yhdeksi B-splinipinnaksi -> muutama MB) ja `pyorahdyspinta` (kolmioverkko
-  ommellaan solidiksi; vain matalapolygonisille, koska verkon jokainen kolmio on oma tahko).
-  Älä vie tiheää verkkoa STEPiin: 400 000 kolmiota = noin gigatavun tiedosto.
-- Orgaaniset aukotetut levyt (Voronoi-aukot, luumaiset ripojen liitokset, pyöristetty
-  ääriviiva): `lib/orgaaninen.py`. Umpeen jäävä solmu (esim. loven ympärys) tehdään
-  `umpisolut`-keskuksella. Pelkkä raja-alue ei riitä, koska viereinen aukko kiertyy sen
-  ympäri ja jättää ohuita suikaleita. 1 mm fillet aukkojen spline-reunoihin kasvattaa
-  STEPin noin 0,6 Mt:stä 8 Mt:hen. Slicer avaa sen silti hyvin.
-- `pyorahdyspinta_nurbs`-sovituksen `tol` kannattaa tarkistaa tilavuudesta: vertaa STEPin
-  tilavuutta saman mallin STL:ään, alle 1 % on hyvä. Terävillä V-harjoilla liian tiukka tol
-  saa sovituksen värisemään ja lihottaa kappaletta (tol=0.2 parempi), kun taas aidot raot
-  (punos) vaativat tiukan tol=0.02, ettei sovitus täytä niitä. Kirjasto havaitsee pahimman
-  värinän itse ja löysää tol:ia, mutta lievä värinä näkyy vain tilavuudessa.
-- CadQueryn `Volume()` on epätarkka B-spline-pinnoilla (havaittu -4 %, ja
-  `BRepGProp.VolumeProperties_s(..., 1e-7)` +3 %, kun pinta-ala × paksuus ja STL-verkon
-  tilavuus osuivat 0,2 %:n päähän toisistaan). Laske vertailutilavuudet verkosta.
-- Ajo suoraan: `<venv-python> tools/build.py <nimi> [--testi] [--export]`. Windowsissa
-  tulkki kaatuu OCP:n takia lopussa; build.py tekee `os._exit(0)` kun kaikki on kirjoitettu.
-  Omissa analyysiskripteissä sama: `print(..., flush=True)` tai `python -u` ennen
-  `os._exit(0)`:aa, muuten tuloste katoaa.
-- STEP-tuonti: `cq.importers.importStep(polku)`; tasaiset pinnat löytyvät
-  `faces().vals()` + `geomType() == "PLANE"` + `normalAt()`. Alkuperäinen STEP talletetaan
-  `ref/`-kansioon ja malli lukee sen sieltä.
+OpenSCAD cannot write STEP. When the user needs a STEP (machining, Fusion/SolidWorks,
+"make a step of this"), the model is written in **CadQuery**:
+`models/<category>/<name>/<name>.py`. `tools/build.py` recognises the `.py` file and uses
+the venv's CadQuery (`.venv/`, Python 3 + cadquery 2.8). Same commands, same folders;
+`-Export` produces `export/<category>/<name>.step` (no STL, see Folder rules). Previews are
+rendered with OpenSCAD from an intermediate STL, so looking at the images works the same
+way.
 
-## DXF-piirrokset
+**If a model has both .scad and .py, they share the work:** the .scad makes the previews and
+the `-Test` STL, the .py is run only in `-Export` (STEP) and `-Dxf` (exact DXF). Reason:
+OpenSCAD meshes a procedural surface in seconds, while tessellating the same NURBS body
+with OCC takes 20–40 min and produces a 200–300 MB STL. `--source py|scad` forces one
+source to do everything.
 
-`-Dxf` / `--dxf` tekee jokaisesta osasta DXF:n (laserleikkaus, levytyö, CAD-tuonti):
-`preview/<nimi>[_osa].dxf` ja tarkistuskuva `mallit/<kategoria>/<nimi>/preview/dxf[_osa].png`;
-`-Export`in kanssa myös `export/<kategoria>/<nimi>[_osa].dxf`.
+- The model defines `result = <Workplane>` or, multi-part, `parts = {"lid": ..., "base": ...}`.
+  A multi-part model can add `assembly = {"name": (wp, "#rrggbb[aa]"), ...}`: then
+  `{iso,front,side,top}.png` show the assembly and the parts get their own `_<part>`
+  images in print orientation. Alpha (`aa`) works in OpenSCAD's PNG, so the context of use
+  (e.g. a laptop) can be shown as a ghost. The assembly is not exported.
+  A part of a multi-part model can itself be multi-colour: `parts = {"lid": {"base": (wp,
+  "#hex"), "text": (wp, "#hex")}, ...}` makes the part its own assembly `<name>_lid.step`
+  (body per colour, same rules as the `colors` model below).
+- **Multi-colour (AMS) part:** `colors = {"body": (wp, "#2e7d32"), "text": (wp, "#f5f5f5")}`.
+  Export makes one `export/<category>/<name>.step` assembly (body per colour, named and
+  coloured); the slicer opens it as one object with one part per colour. The preview shows
+  the colours. The bodies must not overlap (cut one from the other), and each colour must
+  be **one solid**, otherwise the slicer shows every letter as its own part. Letters are
+  joined with a hidden plate. Fonts: `lib/fonts.py`.
+  Exception: when the user wants to choose the colours in the slicer part by part, every
+  letter and ornament is its own named body (a `colors` key per part). The flat
+  single-colour base is the lowest body. The base colour rises 0.2 mm under every figure
+  as a pedestal, and the coloured parts start only on top of it, so the nozzle of the
+  coloured layer does not scratch strings into the background.
+- **`offset2D` curves break STEP**: the body is `isValid()` in memory, but read back it is
+  just open faces. Convert a face made from an offset to NURBS
+  (`BRepBuilderAPI_NurbsConvert`) before extruding. build.py reads every exported STEP back
+  and stops if solids are missing or shells are left open.
+- Same parameter convention as in .scad: dimensions as variables at the top.
+- 2D hull: `cq.Sketch().arc(c, r, 0, 360)...hull()`. Rounds with `.edges(sel).fillet(r)`,
+  chamfers with `.chamfer(d)` – use these, they are CadQuery's strength over SCAD.
+- If a part already exists as .scad and a STEP is needed, port it to .py in the same folder.
+  Keep the .scad: it stays the mesh maker (see above) and usable in the OpenSCAD window.
+- **The default for new models is .py**, so a STEP is always available without porting.
+- Procedural surfaces (pots etc.): `lib/revolve.py` offers three ways – `revolved_solid`
+  (rotationally symmetric silhouette -> small, exact STEP), `revolved_surface_nurbs`
+  (r(t,z) is fitted into one B-spline surface -> a few MB) and `revolved_surface` (a
+  triangle mesh sewn into a solid; only for low-poly shapes, because every triangle of the
+  mesh becomes its own face). Do not put a dense mesh into a STEP: 400 000 triangles = about
+  a gigabyte.
+- Organic perforated plates (Voronoi holes, bone-like rib joints, rounded outline):
+  `lib/organic.py` (`Outline`, `perforated_plate`). A node that must stay solid (e.g. around
+  a notch) is made with a `solid_cells` centre. A plain keep-out area is not enough, because
+  the neighbouring hole wraps around it and leaves thin slivers. A 1 mm fillet on the
+  spline edges of the holes grows the STEP from about 0.6 MB to 8 MB. Slicers still open it
+  fine.
+- Check the `tol` of a `revolved_surface_nurbs` fit from the volume: compare the STEP's
+  volume to the same model's STL, under 1 % is good. With sharp V ridges a too tight tol
+  makes the fit oscillate and fattens the body (tol=0.2 better), whereas real gaps (a
+  braid) need a tight tol=0.02 so the fit does not fill them. The library detects the worst
+  oscillation itself and loosens tol, but mild oscillation shows only in the volume.
+- CadQuery's `Volume()` is inaccurate on B-spline surfaces (seen -4 %, and
+  `BRepGProp.VolumeProperties_s(..., 1e-7)` +3 %, while area × thickness and the STL mesh
+  volume agreed within 0.2 %). Compute comparison volumes from the mesh.
+- Running directly: `<venv-python> tools/build.py <name> [--test] [--export]`. On Windows
+  the interpreter crashes at exit because of OCP; build.py calls `os._exit(0)` once
+  everything is written. In your own analysis scripts likewise: `print(..., flush=True)` or
+  `python -u` before `os._exit(0)`, otherwise the output is lost.
+- STEP import: `cq.importers.importStep(path)`; flat faces are found with
+  `faces().vals()` + `geomType() == "PLANE"` + `normalAt()`. The original STEP is saved in
+  the `ref/` folder and the model reads it from there.
 
-- CadQuery-malli: tarkka poikkileikkaus (oikeat kaaret ja splinit) korkeudella `dxf_z`
-  (mallin muuttuja, oletus kappaleen puoliväli), siirrettynä z=0:aan.
-- Malli voi määritellä omat piirroksensa `dxf = {"levy": shape_tai_2d, ...}` (Workplane,
-  Sketch, face/wire tai solidi, joka leikataan). Silloin DXF:t kirjoitetaan myös ilman
-  `--dxf`-lippua, koska malli kertoo niiden olevan tuotos.
-- .scad- ja verkkomalli: OpenSCADin `projection(cut=true)` testi-STL:stä (`--dxf` ajaa
-  `--testi`n). Kaaret ovat silloin monikulmioita.
-- Katso aina `dxf.png` ennen kuin kerrot DXF:n olevan valmis: väärä `dxf_z` leikkaa
-  helposti upotuksen tai viisteen kohdalta.
+## DXF drawings
 
-## Verkkomallit (valmiin STL:n muokkaus)
+`-Dxf` / `--dxf` makes a DXF of every part (laser cutting, sheet metal, CAD import):
+`preview/<name>[_part].dxf` and a check image `models/<category>/<name>/preview/dxf[_part].png`;
+with `-Export` also `export/<category>/<name>[_part].dxf`.
 
-Kun lähde on ladattu STL (esim. puhelinkuori, johon leikataan lovi), malli on `.py`, joka
-käyttää `lib/verkko.py`:tä ja määrittelee `verkko = verkoksi(...)` (trimesh.Trimesh).
-Leikkaukset tehdään manifold3d:llä (`kuori - lovi`, `a + b`), eivät OpenSCADilla:
-2021.01:n CGAL kaatuu ladattuihin verkkoihin, joissa on degeneroituneita kolmioita
-(`CGAL ERROR: assertion violation`), vaikka trimesh pitää niitä vesitiiviinä.
+- CadQuery model: an exact cross-section (true arcs and splines) at height `dxf_z` (a model
+  variable, default mid-height of the part), moved to z=0.
+- A model can define its own drawings `dxf = {"plate": shape_or_2d, ...}` (Workplane,
+  Sketch, face/wire or a solid that is sectioned). Then the DXFs are written also without
+  the `--dxf` flag, because the model says they are an output.
+- .scad and mesh model: OpenSCAD's `projection(cut=true)` of the test STL (`--dxf` runs
+  `--test`). Arcs are polygons then.
+- Always look at `dxf.png` before saying the DXF is ready: a wrong `dxf_z` easily cuts
+  through a counterbore or a chamfer.
 
-- Alkuperäinen STL talletetaan `ref/`-kansioon ja malli lukee sen `pathlib`-polulla.
-- Mitat luetaan verkosta `trimesh`-leikkeillä (`mesh.section(plane_origin, plane_normal)`),
-  esim. seinämän paksuus ja kohoumien y/z-alue. Kerro vastauksessa mitä luettiin.
-- build.py kirjoittaa `work/<nimi>.stl`:n, tulostaa `Simple: yes/no` (vesitiivis + ehjä
-  kiertosuunta) ja renderöi esikatselut siitä. `-Export` tuottaa `export/<kategoria>/<nimi>.stl`,
-  koska verkosta ei saa STEPiä.
-- Apurit: `lue_stl`, `laatikko`, `pyoristetty_laatikko(koko, r, nurkka, akseli)`,
-  `sylinteri`, `verkoksi`. Lisää puuttuvat muodot kirjastoon, ei malliin.
-- Verkkoon ei voi tehdä fillettiä; pyöristykset tehdään leikkaavaan muotoon.
+## Mesh models (editing a ready-made STL)
 
-## Maalattu 3MF väritetystä STEPistä (Bambu Studio)
+When the source is a downloaded STL (e.g. a phone case that gets a notch), the model is a
+`.py` that uses `lib/meshtools.py` and defines `mesh = to_trimesh(...)` (trimesh.Trimesh).
+Booleans are done with manifold3d (`case - notch`, `a + b`), not with OpenSCAD: the CGAL of
+2021.01 crashes on downloaded meshes with degenerate triangles
+(`CGAL ERROR: assertion violation`), even when trimesh considers them watertight.
 
-Bambu Studio ei lue STEPin tai STL:n värejä, mutta sen 3MF:ssä jokaisella kolmiolla voi
-olla `paint_color`-attribuutti (sama koodaus kuin PrusaSlicerin mmu_segmentation: tila n =
-filamentti n; `"4"`,`"8"`,`"0C"`,`"1C"` = filamentit 1–4). `tools/maalaus3mf.py <step>
-<pohja.3mf> <kohde.3mf>` tesselloi STEPin tahkoittain, antaa väritetyille tahkoille pohjan
-`filament_colour`-listasta lähimmän filamentin ja kirjoittaa pohjaprojektin asetusten päälle
-yhden objektin, jossa maalaus on valmiina. Oletuksena kappale käännetään maalattu pinta
-alustaa vasten (`--ylos`, `--paikallaan` vaihtoehtoina); `--max-ala` ohittaa CAD:ssa
-vahingossa väritetyt isot tahkot, `--vari ffffff=2` pakottaa kuvauksen. Bambu Studion CLI
-slicettää vain yhdellä filamentilla, joten monivärisyys tarkistetaan Studion ikkunassa;
-CLI:n uudelleenkirjoittama 3MF säilyttää attribuutit, mikä kertoo että ne luettiin.
+- The original STL is saved in the `ref/` folder and the model reads it with a `pathlib`
+  path.
+- Dimensions are read from the mesh with `trimesh` sections
+  (`mesh.section(plane_origin, plane_normal)`), e.g. wall thickness and the y/z range of
+  bumps. Say in the answer what was read.
+- build.py writes `work/<name>.stl`, prints `Simple: yes/no` (watertight + consistent
+  winding) and renders the previews from it. `-Export` produces
+  `export/<category>/<name>.stl`, because a mesh cannot become a STEP.
+- Helpers: `load_stl`, `box`, `rounded_box(size, r, corner, axis)`, `cylinder`,
+  `to_trimesh`. Add missing shapes to the library, not to the model.
+- A mesh cannot be filleted; roundings are made in the cutting shape.
 
-## Print profilet (Bambu Studio)
+## Painted 3MF from a coloured STEP (Bambu Studio)
 
-`-Profiili [<pohja>]` / `--profiili [<pohja>]` tekee mallista MakerWorld-kelpoisen print
-profilen `export/<kategoria>/<nimi>.3mf`. Käyttäjä tallentaa kerran Bambu Studiossa projektin
-(**File → Save Project As**, tavallinen `.3mf`, ei `.gcode.3mf`) viritetyillä asetuksilla.
-Se talletetaan `lib/profiilit/<pohja>_pohja.3mf`. `tools/profiili.py` vaihtaa pohjan
-verkon mallin `work/`-STL:ään, keskittää sen levylle ja slicettää Bambu Studion CLI:llä.
-Asetukset tulevat pohjasta sellaisinaan.
+Bambu Studio does not read the colours of a STEP or STL, but in its 3MF every triangle can
+have a `paint_color` attribute (same encoding as PrusaSlicer's mmu_segmentation: state n =
+filament n; `"4"`,`"8"`,`"0C"`,`"1C"` = filaments 1–4). `tools/paint_3mf.py <step>
+<template.3mf> <target.3mf>` tessellates the STEP face by face, gives the coloured faces
+the nearest filament of the template's `filament_colour` list and writes one object with
+the painting in place on top of the template project's settings. By default the part is
+turned with the painted face against the bed (`--up`, `--in-place` as alternatives);
+`--max-area` skips large faces coloured by accident in CAD, `--color ffffff=2` forces a
+mapping. The Bambu Studio CLI slices with one filament only, so multi-colour is checked in
+the Studio window; the 3MF rewritten by the CLI keeps the attributes, which shows they were
+read.
 
-- Pohja valitaan mallin nimen pisimmästä etuliitteestä (`ruukku_*` → `ruukku_pohja.3mf`),
-  tai sen voi antaa itse: `-Profiili -Pohja ruukku`.
-- Tulosteessa näkyvät kolmiot, grammat ja tunnit. Vertaa niitä järkevyyteen, ja jos
-  slicer antaa varoituksen, kerro se käyttäjälle.
-- Pohjan kansikuvat ja G-code jätetään pois, jolloin CLI renderöi ne uudelleen. Muuten
-  jokaisen profiilin kansikuvana olisi pohjan malli.
-- Bambu Studio löytyy `$BAMBU_STUDIO`-muuttujasta, PATHista tai vakiopolusta. CLI jää
-  Windowsissa joskus roikkumaan tulosten jälkeen, joten profiili.py odottaa `result.json`ia
-  ja tappaa prosessin.
-- Tuettuna on vain yksiosainen malli (ei `varit`-monivärimalleja).
-- MakerWorld vaatii jokaiselle profiilille oman valokuvan tulosteesta. Muistuta siitä.
+## Print profiles (Bambu Studio)
 
-## Tulostusoletukset (ellei käyttäjä sano muuta)
+`-Profile [-Template <t>]` / `--profile [<t>]` makes a MakerWorld-ready print profile
+`export/<category>/<name>.3mf` from the model. The user saves a project in Bambu Studio
+once (**File → Save Project As**, a plain `.3mf`, not `.gcode.3mf`) with tuned settings.
+It is stored as `lib/profiles/<t>_template.3mf`. `tools/profile_3mf.py` replaces the
+template's mesh with the model's `work/` STL, centres it on the plate and slices it with
+the Bambu Studio CLI. The settings come from the template as they are.
 
-- FDM, PLA/PETG, 0.4 mm suutin. Seinämä 3 mm toiminnallisissa osissa, 2 mm koteloissa.
-- Läpireiät pulteille `pultti_lapireika(M)` -taulukosta, kierrereiät `kierre_pora(M)`.
-- Sovitukset: sisäkkäin menevät osat 0.2–0.3 mm välys per puoli. Painesovitus 0.1 mm.
-- Reiät tulostuvat hieman pieninä – halkaisijoihin +0.2 mm kun toleranssilla on väliä.
-- Viisteet ja pyöristykset 45°/1 mm ulkoreunoihin jos kappale on näkyvä.
-- Ulokkeet yli 45° mainitaan vastauksessa (tarvitsee tuet) tai suunnitellaan pois.
+- The template is chosen by the longest prefix of the model name (`pot_*` →
+  `pot_template.3mf`), or it can be given: `-Profile -Template pot`.
+- The output shows triangles, grams and hours. Compare them for sanity, and if the slicer
+  gives a warning, tell the user.
+- The template's cover images and G-code are left out, so the CLI renders them again.
+  Otherwise every profile would have the template's model as its cover image.
+- Bambu Studio is found from the `$BAMBU_STUDIO` variable, PATH or the default path. On
+  Windows the CLI sometimes hangs after the results, so profile_3mf.py waits for
+  `result.json` and kills the process.
+- Only single-part models are supported (no `colors` multi-colour models).
+- MakerWorld requires a photo of the print for every profile. Remind the user of it.
 
-## Alustat (Windows + Linux)
+## Print defaults (unless the user says otherwise)
 
-Kaikki logiikka on `tools/build.py`:ssä (Python 3, alustariippumaton). `build.ps1` ja
-`build.sh` ovat ohuita kuoria.
+- FDM, PLA/PETG, 0.4 mm nozzle. Wall 3 mm in functional parts, 2 mm in enclosures.
+- Through holes for bolts from the `bolt_clearance_hole(M)` table, tapped holes
+  `tap_drill(M)`.
+- Fits: parts going inside each other 0.2–0.3 mm clearance per side. Press fit 0.1 mm.
+- Holes print slightly small – add +0.2 mm to diameters when the tolerance matters.
+- Chamfers and rounds 45°/1 mm on outer edges if the part is visible.
+- Overhangs over 45° are mentioned in the answer (need supports) or designed out.
+
+## Platforms (Windows + Linux)
+
+All logic is in `tools/build.py` (Python 3, platform independent). `build.ps1` and
+`build.sh` are thin wrappers.
 
 | | Windows | Linux |
 |---|---|---|
-| Asennus kloonin jälkeen | `powershell -ExecutionPolicy Bypass -File tools\setup.ps1` | `tools/setup.sh` |
-| Build | `powershell -NoProfile -ExecutionPolicy Bypass -File tools/build.ps1 <nimi>` | `tools/build.sh <nimi>` |
-| venv-python | `.venv\Scripts\python.exe` | `.venv/bin/python` |
-| OpenSCAD | `C:\Program Files\OpenSCAD\openscad.exe` | `/usr/bin/openscad` (apt, myös 2021.01) |
+| Setup after cloning | `powershell -ExecutionPolicy Bypass -File tools\setup.ps1` | `tools/setup.sh` |
+| Build | `powershell -NoProfile -ExecutionPolicy Bypass -File tools/build.ps1 <name>` | `tools/build.sh <name>` |
+| venv python | `.venv\Scripts\python.exe` | `.venv/bin/python` |
+| OpenSCAD | `C:\Program Files\OpenSCAD\openscad.exe` | `/usr/bin/openscad` (apt, also 2021.01) |
 
-- build.py etsii OpenSCADin: `$OPENSCAD`-ympäristömuuttuja → PATH → vakiopolut.
-- Linuxissa ilman näyttöä (ssh) PNG-renderöinti käyttää automaattisesti `xvfb-run`ia.
-- Polut koodissa aina `pathlib`illa ja `/`-erottimella; ei kovakoodattuja `C:\`-polkuja
-  mallitiedostoihin. Mallit lukevat ref-tiedostot `pathlib.Path(__file__).parent`-suhteessa.
-- Tiedostonimet pieninä kirjaimina ilman ääkkösiä – Linux erottaa kirjainkoon.
-- Rivinvaihdot: `.gitattributes` pakottaa LF:n (paitsi .ps1 CRLF). Älä säädä `core.autocrlf`ia.
-- Kun jokin toimii vain toisella alustalla, korjaa build.py:tä – älä lisää alustakohtaista
-  logiikkaa kuoriin tai malleihin.
+- build.py finds OpenSCAD from: the `$OPENSCAD` environment variable → PATH → default paths.
+- On Linux without a display (ssh) PNG rendering uses `xvfb-run` automatically.
+- Paths in code always with `pathlib` and `/` separators; no hard-coded `C:\` paths in model
+  files. Models read ref files relative to `pathlib.Path(__file__).parent`.
+- File names in lowercase without accents – Linux is case sensitive.
+- Line endings: `.gitattributes` forces LF (except .ps1 CRLF). Do not touch `core.autocrlf`.
+- When something works on only one platform, fix build.py – do not add platform-specific
+  logic to the wrappers or the models.
 
-## OpenSCAD 2021.01 komentorivi
+## OpenSCAD 2021.01 command line
 
-- Kuva: `-o x.png --camera=0,0,0,rotx,roty,rotz,dist --viewall --autocenter --imgsize=1000,1000 --colorscheme=Tomorrow`
-- Kameran kulmat: iso 55,0,25 · edestä 90,0,0 · sivulta 90,0,90 · päältä 0,0,0 · alta 180,0,0
-- Lisänäkymä (alta, leikkaus `-D` -muuttujalla tms.) ajetaan suoraan openscadilla
-  `mallit/<kategoria>/<nimi>/preview/`-kansioon, ja kopio juuren `preview/`-kansioon
-  nimellä `<nimi>_<kuva>.png`; build.py tekee vakionäkymät. CadQuery-mallista lisänäkymä
-  renderöidään `work/<nimi>.stl`:stä (`--testi` jättää sen paikalleen)
-  väliaikaisella `import("...stl");`-scadilla. Leikkaus (`difference()` tuodusta STL:stä)
-  vaatii `--render`-lipun, muuten kuva jää tyhjäksi.
-- Ei Manifold-moottoria: CGAL-export voi kestää minuutteja monimutkaisilla malleilla.
-  Iteroi pelkillä kuvilla (sekunteja) ja exportaa vasta lopuksi.
-- Muuttujan ylikirjoitus komentoriviltä: `-D 'seinama=2'`.
+- Image: `-o x.png --camera=0,0,0,rotx,roty,rotz,dist --viewall --autocenter --imgsize=1000,1000 --colorscheme=Tomorrow`
+- Camera angles: iso 55,0,25 · front 90,0,0 · side 90,0,90 · top 0,0,0 · bottom 180,0,0
+- An extra view (bottom, section via a `-D` variable etc.) is run directly with openscad
+  into `models/<category>/<name>/preview/`, and copied to the root `preview/` as
+  `<name>_<image>.png`; build.py makes the standard views. For a CadQuery model the extra
+  view is rendered from `work/<name>.stl` (`--test` leaves it in place) with a temporary
+  `import("...stl");` scad. A section (`difference()` of an imported STL) needs the
+  `--render` flag, otherwise the image stays empty.
+- No Manifold engine: a CGAL export can take minutes on complex models. Iterate with images
+  only (seconds) and export only at the end.
+- Overriding a variable from the command line: `-D 'wall=2'`.
+
+## Migrating from the Finnish interface
+
+Before 2026-12 this workspace used Finnish names: the `mallit/` folder, `lib/yleiset.scad`,
+`lib/ruukku.py`, model variables `osat`/`varit`/`kokoonpano`/`sarja`/`verkko`, flags
+`--testi`/`--osa`/`--lahde`/`--profiili`, `tools/julkaise.py` etc. The old names still work
+through thin compatibility shims, and build.py prints a `NOTE: old Finnish names in use`
+line when it sees them. When you see that note (or the workspace still has a `mallit/`
+folder), migrate the workspace in one go:
+
+1. Make sure the working tree is clean (`git status`); commit or stash first.
+2. `python tools/migrate.py` – dry run: lists the folder moves (`mallit/` → `models/`,
+   `mallit/esimerkit/` → `models/examples/`, `lib/profiilit/*_pohja.3mf` →
+   `lib/profiles/*_template.3mf`) and a diff of every source file it would rewrite
+   (library imports/includes, library function names and keyword arguments, model
+   variables, the .scad `osa` variable). Model, category and part names are never changed.
+3. `python tools/migrate.py --apply --verify` (use the venv python) – moves and rewrites,
+   then builds every model before and after and compares the geometry (volume, bounding
+   box, solids). It stops with a non-zero exit code if anything differs, and never commits.
+4. Review `git status` / `git diff --stat`, fix the files it lists as still mentioning old
+   names (usually your own `CLAUDE.md` and notes; update paths `mallit/` → `models/`), and
+   commit: `workspace: migrate to the English interface`.
+
+The shims will be removed in a later version, so migrate rather than keep using the old
+names. Git history keeps the old paths; `git log --follow` works across the move.
