@@ -6,6 +6,10 @@ export/
 preview/*
 !preview/.gitkeep
 
+# Previews of the example models are rebuilt on every machine (the setup check builds
+# one), so they are not versioned; your own models' previews are.
+models/examples/*/preview/
+
 # Test exports during iteration
 models/*/*/work/
 models/*/*/preview/_import*.scad

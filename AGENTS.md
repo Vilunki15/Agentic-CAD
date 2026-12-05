@@ -381,7 +381,8 @@ All logic is in `tools/build.py` (Python 3, platform independent). `build.ps1` a
 The tools and these rules come from the public repo Vilunki15/Agentic-CAD. Do not update on
 your own initiative; when the user asks to update the workspace (or to get the latest tools):
 
-1. Make sure the working tree is clean (`git status`); commit first.
+1. Make sure the working tree is clean (`git status`); commit first. Changes under
+   `models/examples/` are build by-products, not the user's work: `git restore models/examples`.
 2. Find the remote that points to `github.com/Vilunki15/Agentic-CAD` (`git remote -v`; it
    is `origin` in a plain clone, often `upstream` or `public` in a private copy). If none
    does, add it: `git remote add upstream https://github.com/Vilunki15/Agentic-CAD.git`.
