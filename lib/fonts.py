@@ -1,4 +1,4 @@
-"""Font lookup for CadQuery text, so the same model works on Windows and Linux.
+"""Font lookup for CadQuery text, so the same model works on Windows, Linux and macOS.
 
 A .ttf dropped into lib/fonts/ wins over the system fonts, so the geometry is the same on
 every machine.
@@ -15,6 +15,8 @@ _BOLD = [
     "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf",   # Arial metrics
     "/usr/share/fonts/truetype/liberation2/LiberationSans-Bold.ttf",
     "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+    "/System/Library/Fonts/Supplemental/Arial Bold.ttf",            # macOS
+    "/Library/Fonts/Arial Bold.ttf",
 ]
 
 _BOOKMAN = {   # Bookman Old Style Bold (Windows/Office) or its free clone URW Bookman (Linux)

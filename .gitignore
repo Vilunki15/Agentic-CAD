@@ -29,3 +29,6 @@ desktop.ini
 
 # By-product of the Bambu Studio CLI
 /result.json
+
+# Claude Code: personal settings (the shared .claude/settings.json is versioned)
+.claude/settings.local.json

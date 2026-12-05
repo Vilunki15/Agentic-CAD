@@ -86,9 +86,9 @@ are in `CLAUDE.md`, if there is one; it overrides this file. Example model:
    `models/<category>/<name>/ref/` with descriptive names (`drawing.png`, `product.png`).
    Commit the move right away as its own commit before any model changes (`Ref <name>: ...`,
    see "Version control"). The same applies to inbox in later iterations.
-4. **Run the build** (see "Platforms" – the same command on both operating systems):
+4. **Run the build** (see "Platforms" – the same command on every operating system):
    Windows `powershell -NoProfile -ExecutionPolicy Bypass -File tools/build.ps1 <name>`,
-   Linux `tools/build.sh <name>`. Flags: `-Test`/`--test`, `-Export`/`--export`,
+   Linux and macOS `tools/build.sh <name>`. Flags: `-Test`/`--test`, `-Export`/`--export`,
    `-Dxf`/`--dxf`, `-Profile`/`--profile`, `-Part x`/`--part x`, `-Source scad`/`--source scad`.
 5. **Look at the images** `models/<category>/<name>/preview/{iso,front,side,top}.png` and
    compare with the reference/instructions. After the build the same images are in the root
@@ -143,6 +143,15 @@ are in `CLAUDE.md`, if there is one; it overrides this file. Example model:
   milestone push. Do not squash or rebase – the history stays as it is.
 - Always push without `--force`. If the push is rejected, `git pull --rebase` first and
   tell the user if there was a conflict.
+- **Push only to the user's own repo.** If the workspace was cloned straight from the public
+  Vilunki15/Agentic-CAD repo (`origin` points there) or the push is refused for lack of
+  access, keep the commits local and do not retry. Tell the user once that their models
+  live only on this computer, and that they can create a private GitHub repo for a backup:
+  `git remote rename origin upstream`, `git remote add origin <their repo>`,
+  `git push -u origin main`.
+- If a commit fails because git does not know the user's name, ask the user what name to
+  use (a nickname is fine) and set it for this repo only: `git config user.name "<name>"`
+  and `git config user.email "<e-mail or name@localhost>"`.
 - `export/` and `.venv/` are not in git (.gitignore); final models are regenerated from the
   sources with an `-Export` run.
 
@@ -329,20 +338,23 @@ the Bambu Studio CLI. The settings come from the template as they are.
 - Chamfers and rounds 45°/1 mm on outer edges if the part is visible.
 - Overhangs over 45° are mentioned in the answer (need supports) or designed out.
 
-## Platforms (Windows + Linux)
+## Platforms (Windows, Linux, macOS)
 
 All logic is in `tools/build.py` (Python 3, platform independent). `build.ps1` and
 `build.sh` are thin wrappers.
 
-| | Windows | Linux |
-|---|---|---|
-| Setup after cloning | `powershell -ExecutionPolicy Bypass -File tools\setup.ps1` | `tools/setup.sh` |
-| Build | `powershell -NoProfile -ExecutionPolicy Bypass -File tools/build.ps1 <name>` | `tools/build.sh <name>` |
-| venv python | `.venv\Scripts\python.exe` | `.venv/bin/python` |
-| OpenSCAD | `C:\Program Files\OpenSCAD\openscad.exe` | `/usr/bin/openscad` (apt, also 2021.01) |
+| | Windows | Linux | macOS |
+|---|---|---|---|
+| Setup after cloning | `powershell -ExecutionPolicy Bypass -File tools\setup.ps1` | `tools/setup.sh` | `tools/setup.sh` (needs Homebrew) |
+| Build | `powershell -NoProfile -ExecutionPolicy Bypass -File tools/build.ps1 <name>` | `tools/build.sh <name>` | `tools/build.sh <name>` |
+| venv python | `.venv\Scripts\python.exe` | `.venv/bin/python` | `.venv/bin/python` |
+| OpenSCAD | `C:\Program Files\OpenSCAD\openscad.exe` (winget, 2021.01) | `/usr/bin/openscad` (apt, 2021.01) | `/Applications/OpenSCAD.app` (Homebrew `openscad@snapshot`) |
 
 - build.py finds OpenSCAD from: the `$OPENSCAD` environment variable → PATH → default paths.
 - On Linux without a display (ssh) PNG rendering uses `xvfb-run` automatically.
+- macOS gets an OpenSCAD development snapshot, because Homebrew no longer installs 2021.01.
+  Newer OpenSCAD versions do not print `Simple:` on export; build.py then checks the STL
+  with trimesh and prints the same `Simple: yes/no` line.
 - Paths in code always with `pathlib` and `/` separators; no hard-coded `C:\` paths in model
   files. Models read ref files relative to `pathlib.Path(__file__).parent`.
 - File names in lowercase without accents – Linux is case sensitive.
@@ -363,6 +375,21 @@ All logic is in `tools/build.py` (Python 3, platform independent). `build.ps1` a
 - No Manifold engine: a CGAL export can take minutes on complex models. Iterate with images
   only (seconds) and export only at the end.
 - Overriding a variable from the command line: `-D 'wall=2'`.
+
+## Updating the workspace
+
+The tools and these rules come from the public repo Vilunki15/Agentic-CAD. Do not update on
+your own initiative; when the user asks to update the workspace (or to get the latest tools):
+
+1. Make sure the working tree is clean (`git status`); commit first.
+2. Find the remote that points to `github.com/Vilunki15/Agentic-CAD` (`git remote -v`; it
+   is `origin` in a plain clone, often `upstream` or `public` in a private copy). If none
+   does, add it: `git remote add upstream https://github.com/Vilunki15/Agentic-CAD.git`.
+3. `git fetch <remote>` and `git merge <remote>/main`. Show the user what came in
+   (`git log --oneline HEAD@{1}..HEAD`). If there are conflicts, stop and explain them:
+   the user's own models never conflict, only shared files the user has edited.
+4. Re-run the setup script only if the update says so (new Python packages).
+5. Build one model. If it prints a `NOTE` about old names, follow the next section.
 
 ## Migrating from the Finnish interface
 

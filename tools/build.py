@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Cross-platform build for one model in models/<category>/<name>/ (Windows + Linux).
+"""Cross-platform build for one model in models/<category>/<name>/ (Windows, Linux, macOS).
 
     python tools/build.py <name> [--test] [--export] [--part PART] [--dxf] [--profile [T]]
 
@@ -132,13 +132,18 @@ def find_openscad():
     if os.name == "nt":
         cands += [r"C:\Program Files\OpenSCAD\openscad.exe",
                   r"C:\Program Files\OpenSCAD (Nightly)\openscad.exe"]
+    elif sys.platform == "darwin":
+        apps = [pathlib.Path("/Applications"), pathlib.Path.home() / "Applications"]
+        cands += [str(d / app / "Contents/MacOS/OpenSCAD") for d in apps
+                  for app in ("OpenSCAD.app", "OpenSCAD-2021.01.app")]
     else:
         cands += ["/usr/bin/openscad", "/usr/local/bin/openscad", "/snap/bin/openscad",
                   "/var/lib/flatpak/exports/bin/org.openscad.OpenSCAD"]
     for c in cands:
         if c and pathlib.Path(c).exists():
             return c
-    die("OpenSCAD not found. Install it (apt install openscad / winget install OpenSCAD.OpenSCAD) "
+    die("OpenSCAD not found. Install it (Windows: winget install OpenSCAD.OpenSCAD, Linux: "
+        "apt install openscad, macOS: brew install --cask openscad@snapshot) "
         "or set OPENSCAD=<path to executable>.")
 
 
@@ -186,9 +191,22 @@ def export_scad(scad, out, extra=()):
     fmt = ["--export-format=binstl"] if out.suffix == ".stl" else []
     text = run_openscad(out, [*fmt, *extra], scad)
     simple = next((l.strip() for l in text.splitlines() if "Simple:" in l), "")
+    if not simple and out.suffix == ".stl":
+        simple = stl_simple(out)       # newer OpenSCAD (Manifold backend) prints no Simple line
     say(f"export   {out}   {simple}")
     if simple and "yes" not in simple:
         say("  WARNING: mesh is not manifold (Simple: no)")
+
+
+def stl_simple(stl):
+    """'Simple: yes/no' for an STL from trimesh (watertight + consistent winding), or '' if
+    trimesh is not installed (a pure .scad workspace without the venv)."""
+    try:
+        import trimesh
+    except ImportError:
+        return ""
+    m = trimesh.load_mesh(str(stl))
+    return f"Simple: {'yes' if m.is_watertight and m.is_winding_consistent else 'no'}"
 
 
 # ---------- OpenSCAD model ----------

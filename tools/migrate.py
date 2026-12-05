@@ -531,7 +531,9 @@ os._exit(0)
 
 def _openscad():
     for c in (os.environ.get("OPENSCAD"), shutil.which("openscad"), r"C:\Program Files\OpenSCAD\openscad.exe",
-              "/usr/bin/openscad", "/usr/local/bin/openscad", "/snap/bin/openscad"):
+              "/usr/bin/openscad", "/usr/local/bin/openscad", "/snap/bin/openscad",
+              "/Applications/OpenSCAD.app/Contents/MacOS/OpenSCAD",
+              "/Applications/OpenSCAD-2021.01.app/Contents/MacOS/OpenSCAD"):
         if c and pathlib.Path(c).exists():
             return c
     sys.exit("OpenSCAD not found (needed by --verify for .scad models)")

@@ -15,6 +15,7 @@ import re
 import shutil
 import struct
 import subprocess
+import sys
 import time
 import zipfile
 
@@ -25,6 +26,9 @@ def find_bambu():
     cands = [os.environ.get("BAMBU_STUDIO"), shutil.which("bambu-studio")]
     if os.name == "nt":
         cands += [r"C:\Program Files\Bambu Studio\bambu-studio.exe"]
+    elif sys.platform == "darwin":
+        cands += ["/Applications/BambuStudio.app/Contents/MacOS/BambuStudio",
+                  str(pathlib.Path.home() / "Applications/BambuStudio.app/Contents/MacOS/BambuStudio")]
     else:
         cands += ["/usr/bin/bambu-studio", "/opt/bambu-studio/bambu-studio",
                   str(pathlib.Path.home() / "Applications/BambuStudio.AppImage")]
