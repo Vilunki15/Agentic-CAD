@@ -159,8 +159,10 @@ def main():
 
     git("fetch", remote)
     # The public commit is a copy of this branch's public paths, so the only difference is
-    # the public CLAUDE.md: this repo's version wins (-X ours).
-    merge = ["merge", "--no-edit", "-X", "ours", pref]
+    # the public CLAUDE.md: this repo's version wins (-X ours). No rename detection: relative
+    # to the public base every private file looks "added", so a file deleted from the public
+    # paths could be paired with a similar private file and give a false conflict.
+    merge = ["merge", "--no-edit", "-X", "ours", "-X", "no-renames", pref]
     if a.init:
         merge += ["--allow-unrelated-histories",
                   "-m", f"Merge the public repo ({pref}) as an ancestor of this one"]
